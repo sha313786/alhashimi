@@ -399,11 +399,8 @@
       const pct = parseFloat(pctEl.value) || 0;
       if (proj) {
         const prevClaimed = projectClaims(proj).reduce((s, c) => s + (c.claimAmount || 0), 0);
-        const prevOpening = proj.openingReceived || 0;
-        const retRate = proj.retentionEnabled ? (proj.retentionRate || 0) : 0;
         const workDone = (proj.contractValue || 0) * (pct / 100);
-        const retAmt = workDone * (retRate / 100);
-        amtEl.value = +Math.max(0, workDone - retAmt - prevClaimed - prevOpening).toFixed(2);
+        amtEl.value = +Math.max(0, workDone - prevClaimed).toFixed(2);
       }
     };
     const selEl = document.getElementById('ledgerlyClaimProj');
