@@ -635,8 +635,8 @@
     } else if (c.status === 'Certified') {
       const cert = c.certifiedAmount || c.claimAmount;
       const received = Math.max(cashReceived(c), c.proformaReceived || 0, p.openingReceived || 0);
-      const seqNum = (data.company?.taxSerialStart || 1) + data.progressClaims.filter(x => x.taxInvoiceNo).length;
-      const digits = data.company?.taxSerialDigits || 4;
+      const seqNum = Number(data.company?.taxSerialStart || 1) + data.progressClaims.filter(x => x.taxInvoiceNo).length;
+      const digits = Number(data.company?.taxSerialDigits || 4);
       const prefix = data.company?.taxPrefix || 'TI';
       const fmtStr = data.company?.taxFormat || '{PREFIX}-{YEAR}-{SEQ}';
       const invNo = fmtStr
@@ -967,15 +967,45 @@
   }
 
   function vatSummary() {
-    const outVat = data.progressClaims.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.vat || 0), 0);
+    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo);
+    const outVat = taxBills.reduce((n, c) => n + (c.vat || 0), 0);
     const inVat = data.purchases.reduce((n, b) => n + (b.vat || 0), 0);
     const netVat = outVat - inVat;
+    const outRows = taxBills.map(c => {
+      const p = data.projects.find(x => x.id === c.projectId) || {};
+      return `<tr>
+        <td><b>${c.taxInvoiceNo}</b><div class="ledgerly-smallmuted">${c.proformaNo || ''}</div></td>
+        <td>${showDate(c.taxDate || c.date)}</td>
+        <td>${p.name || '—'}</td>
+        <td>${p.client || '—'}</td>
+        <td class="num">${AED(c.netBeforeVat || 0)}</td>
+        <td>${c.vatRate ?? p.vatRate ?? data.taxRate ?? 5}%</td>
+        <td class="num"><b>${AED(c.vat || 0)}</b></td>
+        <td class="num">${AED(c.netPayable || 0)}</td>
+      </tr>`;
+    }).join('');
+    const inRows = data.purchases.map(b => `<tr>
+      <td><b>${b.invoiceNo}</b></td>
+      <td>${showDate(b.date)}</td>
+      <td>${b.vendor}</td>
+      <td class="num">${AED(b.net)}</td>
+      <td class="num"><b>${AED(b.vat)}</b></td>
+      <td class="num">${AED(b.net + b.vat)}</td>
+    </tr>`).join('');
     return `${heading('VAT summary', 'UAE 5% VAT collected on tax invoices vs. input VAT on purchases.')}
     <div class="ledgerly-stats">
-      <div class="ledgerly-card"><div class="ledgerly-stathead">Output VAT (Sales)</div><div class="value">${AED(outVat)}</div><div class="trend">On issued tax invoices</div></div>
-      <div class="ledgerly-card"><div class="ledgerly-stathead">Input VAT (Purchases)</div><div class="value">${AED(inVat)}</div><div class="trend">Recoverable on bills</div></div>
+      <div class="ledgerly-card"><div class="ledgerly-stathead">Output VAT (Sales)</div><div class="value">${AED(outVat)}</div><div class="trend">On ${taxBills.length} issued tax invoices</div></div>
+      <div class="ledgerly-card"><div class="ledgerly-stathead">Input VAT (Purchases)</div><div class="value">${AED(inVat)}</div><div class="trend">Recoverable on ${data.purchases.length} bills</div></div>
       <div class="ledgerly-card"><div class="ledgerly-stathead">Net VAT Payable</div><div class="value">${AED(netVat)}</div><div class="trend">${netVat >= 0 ? 'Due to FTA' : 'Refundable'}</div></div>
-    </div>`;
+    </div>
+    <section class="ledgerly-card ledgerly-panel" style="margin-bottom:14px;">
+      <div class="ledgerly-panelhead"><h3>Output VAT by Tax Invoice</h3><span class="ledgerly-smallmuted">Bill-wise VAT breakdown</span></div>
+      ${table(['Tax Invoice No.', 'Date', 'Project', 'Client', 'Amount before VAT', 'VAT %', 'VAT AED', 'Total AED'], outRows)}
+    </section>
+    <section class="ledgerly-card ledgerly-panel">
+      <div class="ledgerly-panelhead"><h3>Input VAT by Purchase Bill</h3><span class="ledgerly-smallmuted">Supplier-wise VAT breakdown</span></div>
+      ${table(['Supplier Bill No.', 'Date', 'Supplier', 'Net AED', 'VAT AED', 'Total AED'], inRows)}
+    </section>`;
   }
 
   function openCompany() {
@@ -1024,7 +1054,16 @@
     });
     document.getElementById('ledgerlyCompanyForm').onsubmit = e => {
       e.preventDefault();
-      data.company = { ...data.company, ...Object.fromEntries(new FormData(e.target)), logo, stamp, signature };
+      const raw = Object.fromEntries(new FormData(e.target));
+      data.company = {
+        ...data.company,
+        ...raw,
+        taxSerialStart: Number(raw.taxSerialStart) || 1,
+        taxSerialDigits: Number(raw.taxSerialDigits) || 4,
+        logo,
+        stamp,
+        signature
+      };
       save(); render(); alert('Company profile saved.');
     };
   }
