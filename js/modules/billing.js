@@ -18,10 +18,14 @@
     company: {
       name: 'Al Hashimi Electrical Installation Works LLC',
       address: 'Hor Al Anz, Deira, Dubai, UAE',
-      trn: '',
+      trn: '100277707400003',
       contactName: 'Mr. Binoji K. Varghese',
       phone: '+971 52 897 4123',
       email: 'info@alhashimillc.com',
+      taxPrefix: 'TI',
+      taxSerialStart: 1,
+      taxSerialDigits: 4,
+      taxFormat: '{PREFIX}-{YEAR}-{SEQ}',
       dateFormat: 'DD/MM/YYYY',
       logo: '',
       stamp: '',
@@ -407,7 +411,7 @@
         if (prevEl) {
           const rec = proj.openingReceived || 0;
           const bal = Math.max(0, billAmt - rec);
-          const ret = proj.retentionEnabled ? +(bal * ((proj.retentionRate || 0) / 100)).toFixed(2) : 0;
+          const ret = proj.retentionEnabled ? +(billAmt * ((proj.retentionRate || 0) / 100)).toFixed(2) : 0;
           const adv = proj.advanceRecoveryRate ? +(bal * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
           const beforeVat = Math.max(0, bal - ret - adv);
           const vat = proj.vatEnabled !== false ? +(beforeVat * (((proj.vatRate ?? data.taxRate) || 5) / 100)).toFixed(2) : 0;
@@ -427,7 +431,7 @@
       const amt = +f.get('claimAmount') || 0;
       const rec = p.openingReceived || 0;
       const afterRec = Math.max(0, amt - rec);
-      const ret = p.retentionEnabled ? +(afterRec * (p.retentionRate || 0) / 100).toFixed(2) : 0;
+      const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
       const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
       const taxable = Math.max(0, afterRec - ret - adv);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
@@ -480,7 +484,7 @@
       const amt = +f.get('claimAmount') || 0;
       const rec = c.proformaReceived ?? (p.openingReceived || 0);
       const afterRec = Math.max(0, amt - rec);
-      const ret = p.retentionEnabled ? +(afterRec * (p.retentionRate || 0) / 100).toFixed(2) : 0;
+      const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
       const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
       const taxable = Math.max(0, afterRec - ret - adv);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
@@ -588,7 +592,14 @@
       const adv = p.advanceRecoveryRate ? +(cert * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
       const netBeforeVat = Math.max(0, cert - ret - adv);
       const vat = p.vatEnabled !== false ? +(netBeforeVat * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
-      const invNo = 'INV-' + String(data.progressClaims.filter(x => x.taxInvoiceNo).length + 1).padStart(4, '0');
+      const seqNum = (data.company?.taxSerialStart || 1) + data.progressClaims.filter(x => x.taxInvoiceNo).length;
+      const digits = data.company?.taxSerialDigits || 4;
+      const prefix = data.company?.taxPrefix || 'TI';
+      const fmtStr = data.company?.taxFormat || '{PREFIX}-{YEAR}-{SEQ}';
+      const invNo = fmtStr
+        .replace('{PREFIX}', prefix)
+        .replace('{YEAR}', new Date().getFullYear())
+        .replace('{SEQ}', String(seqNum).padStart(digits, '0'));
       openModal(
         'Issue Tax Invoice',
         'Confirm tax invoice number and date.',
@@ -679,7 +690,7 @@
     const gross = isTax ? (c.certifiedAmount || c.claimAmount) : c.claimAmount;
     const received = isTax ? (c.receiptsIncludedAtIssue || p.openingReceived || 0) : (c.proformaReceived || p.openingReceived || 0);
     const balance = Math.max(0, gross - received);
-    const ret = p.retentionEnabled ? +(balance * ((c.retentionRate ?? p.retentionRate ?? 0) / 100)).toFixed(2) : (c.retention || 0);
+    const ret = p.retentionEnabled ? +(gross * ((c.retentionRate ?? p.retentionRate ?? 0) / 100)).toFixed(2) : (c.retention || 0);
     const adv = c.advanceRecovery || 0;
     const beforeVat = Math.max(0, balance - ret - adv);
     const vatRate = p.vatRate ?? data.taxRate ?? 5;
@@ -868,6 +879,10 @@
         <div class="ledgerly-field"><label>Contact person</label><input name="contactName" value="${c.contactName || ''}"></div>
         <div class="ledgerly-field"><label>Phone</label><input name="phone" value="${c.phone || ''}"></div>
         <div class="ledgerly-field"><label>Email</label><input name="email" value="${c.email || ''}"></div>
+        <div class="ledgerly-field"><label>Tax invoice number prefix</label><input name="taxPrefix" value="${c.taxPrefix || 'TI'}"></div>
+        <div class="ledgerly-field"><label>Serial starts at</label><input name="taxSerialStart" type="number" value="${c.taxSerialStart ?? 1}"></div>
+        <div class="ledgerly-field"><label>Serial digits</label><input name="taxSerialDigits" type="number" value="${c.taxSerialDigits ?? 4}"></div>
+        <div class="ledgerly-field"><label>Tax invoice number format</label><input name="taxFormat" value="${c.taxFormat || '{PREFIX}-{YEAR}-{SEQ}'}"></div>
         <div class="ledgerly-field"><label>Address</label><input name="address" value="${c.address || ''}"></div>
         <div class="ledgerly-field"><label>Date format</label><select name="dateFormat"><option ${c.dateFormat === 'DD/MM/YYYY' ? 'selected' : ''}>DD/MM/YYYY</option><option ${c.dateFormat === 'MM/DD/YYYY' ? 'selected' : ''}>MM/DD/YYYY</option><option ${c.dateFormat === 'YYYY-MM-DD' ? 'selected' : ''}>YYYY-MM-DD</option></select></div>
         <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px;">
