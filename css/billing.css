@@ -1,0 +1,553 @@
+/* ==========================================================================
+   Al Hashimi Electrical Installation Works LLC
+   Module: Project Billing & Accounting (Ledgerly Integration)
+   Theme: Executive Navy & Metallic Gold (Scoped to .ledgerly-root)
+   ========================================================================== */
+
+.ledgerly-root {
+  display: flex;
+  min-height: 580px;
+  background: var(--navy-darkest);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  color: var(--text-white);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.ledgerly-root.fullscreen {
+  position: fixed;
+  inset: 14px;
+  z-index: 9999;
+  min-height: auto;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}
+
+.ledgerly-root .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sidebar */
+.ledgerly-sidebar {
+  width: 224px;
+  flex-shrink: 0;
+  background: var(--navy-dark);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 16px 10px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ledgerly-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 8px;
+}
+
+.ledgerly-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--gold-gradient);
+  color: #070e1e;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: -0.5px;
+  flex-shrink: 0;
+}
+
+.ledgerly-brandname {
+  font-weight: 800;
+  font-size: 14px;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.ledgerly-brandname span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--gold-light);
+}
+
+.ledgerly-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.ledgerly-navlabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-light);
+  padding: 12px 10px 4px;
+}
+
+.ledgerly-nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.ledgerly-nav button:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.ledgerly-nav button.active {
+  background: rgba(184, 134, 11, 0.18);
+  color: var(--gold-light);
+  border: 1px solid var(--gold-border);
+}
+
+.ledgerly-nav button .ico {
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.ledgerly-sidebottom {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ledgerly-org {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ledgerly-orgicon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--gold-subtle);
+  border: 1px solid var(--gold-border);
+  color: var(--gold-light);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.ledgerly-orgtext b {
+  display: block;
+  font-size: 11.5px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 145px;
+}
+
+.ledgerly-orgtext small {
+  font-size: 10px;
+  color: var(--text-light);
+}
+
+/* Main Area */
+.ledgerly-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--navy-darkest);
+}
+
+.ledgerly-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  background: rgba(13, 23, 46, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ledgerly-crumb {
+  font-size: 12.5px;
+  color: var(--text-light);
+}
+
+.ledgerly-crumb b {
+  color: #ffffff;
+}
+
+.ledgerly-topright {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ledgerly-period {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--gold-light);
+  background: var(--gold-subtle);
+  border: 1px solid var(--gold-border);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.ledgerly-content {
+  padding: 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Heading */
+.ledgerly-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ledgerly-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-light);
+  margin-bottom: 2px;
+}
+
+.ledgerly-heading h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ledgerly-sub {
+  font-size: 12px;
+  color: var(--text-light);
+  margin-top: 2px;
+}
+
+/* Buttons */
+.ledgerly-btn {
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ledgerly-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ledgerly-btn.primary {
+  background: var(--gold-gradient);
+  border-color: var(--gold-primary);
+  color: #070e1e;
+  font-weight: 700;
+}
+
+.ledgerly-btn.primary:hover {
+  filter: brightness(1.08);
+}
+
+.ledgerly-link {
+  background: none;
+  border: 0;
+  padding: 2px 5px;
+  color: var(--gold-light);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ledgerly-link:hover {
+  text-decoration: underline;
+}
+
+.ledgerly-link.danger {
+  color: #f87171;
+}
+
+/* Stats Grid & Cards */
+.ledgerly-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ledgerly-card {
+  background: var(--navy-dark);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.ledgerly-stathead {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-light);
+  margin-bottom: 6px;
+}
+
+.ledgerly-card .value {
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledgerly-card .trend {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.ledgerly-panel {
+  padding: 14px 16px;
+}
+
+.ledgerly-panelhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 10px;
+}
+
+.ledgerly-panelhead h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+/* Tables */
+.ledgerly-tablewrap {
+  overflow-x: auto;
+}
+
+.ledgerly-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ledgerly-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold-light);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.ledgerly-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  vertical-align: top;
+}
+
+.ledgerly-table tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ledgerly-table .empty {
+  text-align: center;
+  color: var(--text-light);
+  padding: 24px 10px;
+}
+
+.ledgerly-smallmuted {
+  font-size: 10.5px;
+  color: var(--text-light);
+}
+
+.ledgerly-actgroup {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Badges */
+.ledgerly-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.ledgerly-badge.proforma-submitted {
+  background: rgba(234, 179, 8, 0.16);
+  color: #fde047;
+}
+
+.ledgerly-badge.certified {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+.ledgerly-badge.tax-invoice-issued,
+.ledgerly-badge.paid {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+.ledgerly-notice {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(184, 134, 11, 0.10);
+  border: 1px solid var(--gold-border);
+  color: #fde68a;
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin-top: 14px;
+}
+
+/* Forms inside Ledgerly */
+.ledgerly-formgrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.ledgerly-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin: 0 0 5px;
+}
+
+.ledgerly-field input,
+.ledgerly-field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 7px;
+  background: var(--navy-darkest);
+  color: #ffffff;
+  font-size: 12.5px;
+}
+
+.ledgerly-field input[readonly] {
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+}
+
+.ledgerly-field input:focus,
+.ledgerly-field select:focus {
+  border-color: var(--gold-light);
+  outline: none;
+}
+
+/* Modal */
+.ledgerly-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 14, 30, 0.78);
+  backdrop-filter: blur(4px);
+  z-index: 10050;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.ledgerly-modal.show {
+  display: flex;
+}
+
+.ledgerly-dialog {
+  width: min(720px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--navy-dark);
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--gold-border);
+  color: #ffffff;
+}
+
+.ledgerly-dialog h2 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0 0 4px;
+  color: #ffffff;
+}
+
+.ledgerly-dialog p {
+  color: var(--text-light);
+  font-size: 12.5px;
+  margin: 0 0 16px;
+}
+
+.ledgerly-dialogfoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 820px) {
+  .ledgerly-root {
+    flex-direction: column;
+  }
+  .ledgerly-sidebar {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .ledgerly-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .ledgerly-navlabel,
+  .ledgerly-sidebottom {
+    display: none;
+  }
+  .ledgerly-formgrid {
+    grid-template-columns: 1fr;
+  }
+}

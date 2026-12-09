@@ -342,9 +342,11 @@ function initProjectPortfolio() {
   const tabAddBtn = document.getElementById('adminTabAddBtn');
   const tabManageBtn = document.getElementById('adminTabManageBtn');
   const tabLeadsBtn = document.getElementById('adminTabLeadsBtn');
+  const tabBillingBtn = document.getElementById('adminTabBillingBtn');
   const panelAdd = document.getElementById('adminPanelAdd');
   const panelManage = document.getElementById('adminPanelManage');
   const panelLeads = document.getElementById('adminPanelLeads');
+  const panelBilling = document.getElementById('adminPanelBilling');
   const adminLeadsCount = document.getElementById('adminLeadsCount');
   const adminLeadsList = document.getElementById('adminLeadsList');
   const clearLeadsBtn = document.getElementById('clearLeadsBtn');
@@ -584,10 +586,12 @@ function initProjectPortfolio() {
     if (tabAddBtn) tabAddBtn.classList.remove('active');
     if (tabManageBtn) tabManageBtn.classList.remove('active');
     if (tabLeadsBtn) tabLeadsBtn.classList.remove('active');
+    if (tabBillingBtn) tabBillingBtn.classList.remove('active');
 
     if (panelAdd) panelAdd.style.display = 'none';
     if (panelManage) panelManage.style.display = 'none';
     if (panelLeads) panelLeads.style.display = 'none';
+    if (panelBilling) panelBilling.style.display = 'none';
 
     if (tabName === 'add') {
       if (tabAddBtn) tabAddBtn.classList.add('active');
@@ -601,12 +605,19 @@ function initProjectPortfolio() {
       if (tabLeadsBtn) tabLeadsBtn.classList.add('active');
       if (panelLeads) panelLeads.style.display = 'block';
       renderLeadsList();
+    } else if (tabName === 'billing') {
+      if (tabBillingBtn) tabBillingBtn.classList.add('active');
+      if (panelBilling) panelBilling.style.display = 'block';
+      if (window.LedgerlyApp && typeof window.LedgerlyApp.init === 'function') {
+        window.LedgerlyApp.init();
+      }
     }
   }
 
   if (tabAddBtn) tabAddBtn.addEventListener('click', () => switchAdminTab('add'));
   if (tabManageBtn) tabManageBtn.addEventListener('click', () => switchAdminTab('manage'));
   if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => switchAdminTab('leads'));
+  if (tabBillingBtn) tabBillingBtn.addEventListener('click', () => switchAdminTab('billing'));
 
   // Smart Canvas Image Resizer & Compressor (keeps uploads fast and under cloud limits)
   function compressImage(file, maxWidth = 1200, quality = 0.8) {
