@@ -671,7 +671,9 @@ function initProjectPortfolio() {
   if (tabAddBtn) tabAddBtn.addEventListener('click', () => switchAdminTab('add'));
   if (tabManageBtn) tabManageBtn.addEventListener('click', () => switchAdminTab('manage'));
   if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => switchAdminTab('leads'));
-  if (tabBillingBtn) tabBillingBtn.addEventListener('click', () => switchAdminTab('billing'));
+  if (tabBillingBtn) tabBillingBtn.addEventListener('click', () => {
+    window.open('billing.html', '_blank', 'noopener');
+  });
 
   // Smart Canvas Image Resizer & Compressor (keeps uploads fast and under cloud limits)
   function compressImage(file, maxWidth = 1200, quality = 0.8) {
