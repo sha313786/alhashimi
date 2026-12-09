@@ -431,7 +431,7 @@
       const bal = Math.max(0, billAmt - rec);
       const rr = proj.retentionEnabled ? (proj.retentionRate || 0) : 0;
       const ret = +(billAmt * (rr / 100)).toFixed(2);
-      const adv = proj.advanceRecoveryRate ? +(bal * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
+      const adv = proj.advanceRecoveryRate ? +(billAmt * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
       const vatOnEl = document.getElementById('lpVatOn');
       const vatOn = vatOnEl?.value === 'true' || (vatOnEl?.value === 'inherit' && proj.vatEnabled !== false);
       const vr = parseFloat(document.getElementById('lpVatRate')?.value) || 0;
@@ -477,7 +477,7 @@
       const rec = projectReceivedToDate(p);
       const afterRec = Math.max(0, amt - rec);
       const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
-      const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
+      const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
       const taxable = Math.max(0, afterRec - ret - adv);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
       data.progressClaims.push({
@@ -531,7 +531,7 @@
       const rec = c.proformaReceived ?? (p.openingReceived || 0);
       const afterRec = Math.max(0, amt - rec);
       const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
-      const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
+      const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
       const taxable = Math.max(0, afterRec - ret - adv);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
 
@@ -673,7 +673,7 @@
         const vr = parseFloat(document.getElementById('tiVatRate')?.value) || 0;
         const curBal = Math.max(0, cert - received);
         const ret = +(cert * rr / 100).toFixed(2);
-        const adv = ar ? +(curBal * ar / 100).toFixed(2) : 0;
+        const adv = ar ? +(cert * ar / 100).toFixed(2) : 0;
         const beforeVat = Math.max(0, curBal - ret - adv - other + adj);
         const vat = vatOn ? +(beforeVat * vr / 100).toFixed(2) : 0;
         const prevEl = document.getElementById('tiPreview');
