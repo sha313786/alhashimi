@@ -88,9 +88,9 @@
       setSyncStatus('● Syncing...', '#fde047');
       const cleanPayload = JSON.parse(JSON.stringify({
         ...data,
-        updatedAt: new Date().toISOString()
+        billingUpdatedAt: new Date().toISOString()
       }));
-      firestore.collection('settings').doc('billing_ledger').set(cleanPayload)
+      firestore.collection('tender_inquiries').doc('billing_ledger_main').set(cleanPayload)
         .then(() => setSyncStatus('● Cloud Synced', '#4ade80'))
         .catch(err => {
           console.warn('Cloud billing sync warning:', err);
@@ -212,7 +212,7 @@
         const alloc = data.purchases.flatMap(b => b.allocations.filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
         const cost = alloc.reduce((n, x) => n + x.a.net, 0);
         const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
-        return `<tr><td><b>${p.name}</b><div class="ledgerly-smallmuted">${p.site || ''}</div></td><td>${p.client}</td><td class="num">${AED(p.contractValue)}</td><td class="num">${AED(p.advanceReceived || 0)}</td><td>${p.advanceRecoveryRate ? `${p.advanceRecoveryRate}%` : 'N/A'}</td><td>${p.retentionEnabled ? `${p.retentionRate || 0}%` : 'N/A'}</td><td>${cs.length}</td><td class="num">${AED(payments + left)}</td><td class="num">${AED(Math.max(0, invoiced - later - left))}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td><td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProject('${p.id}')">Edit</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${p.id}')">Review &rarr;</button></span></td></tr>`;
+        return `<tr><td><b>${p.name}</b><div class="ledgerly-smallmuted">${p.site || ''}</div></td><td>${p.client}</td><td class="num">${AED(p.contractValue)}</td><td class="num">${AED(p.advanceReceived || 0)}</td><td>${p.advanceRecoveryRate ? `${p.advanceRecoveryRate}%` : 'N/A'}</td><td>${p.retentionEnabled ? `${p.retentionRate || 0}%` : 'N/A'}</td><td>${cs.length}</td><td class="num">${AED(payments + left)}</td><td class="num">${AED(Math.max(0, invoiced - later - left))}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td><td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProject('${p.id}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProject('${p.id}')">Delete</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${p.id}')">Review &rarr;</button></span></td></tr>`;
       }).join(''))}
     </section>
     <div class="ledgerly-notice">Use <b>Edit</b> to change the advance amount or recovery percentage, and to switch retention or VAT rules on or off.</div>`;
@@ -354,6 +354,18 @@
     openProjectForm(data.projects.find(p => p.id === id));
   }
 
+  function deleteProject(id) {
+    const p = data.projects.find(x => x.id === id);
+    if (!p) return;
+    if (!confirm(`Delete project "${p.name}" and all its progress bills?`)) return;
+    const claimIds = new Set(data.progressClaims.filter(c => c.projectId === id).map(c => c.id));
+    data.projects = data.projects.filter(x => x.id !== id);
+    data.progressClaims = data.progressClaims.filter(c => c.projectId !== id);
+    data.receipts = data.receipts.filter(r => !claimIds.has(r.claimId));
+    save();
+    render();
+  }
+
   function newProgressClaim(projectId) {
     if (!data.projects.length) {
       alert('Add a project first before creating a proforma.');
@@ -387,8 +399,9 @@
       const pct = parseFloat(pctEl.value) || 0;
       if (proj) {
         const prevClaimed = projectClaims(proj).reduce((s, c) => s + (c.claimAmount || 0), 0);
+        const prevOpening = proj.openingReceived || 0;
         const cumulativeTarget = (proj.contractValue || 0) * (pct / 100);
-        amtEl.value = +Math.max(0, cumulativeTarget - prevClaimed).toFixed(2);
+        amtEl.value = +Math.max(0, cumulativeTarget - prevClaimed - prevOpening).toFixed(2);
       }
     };
     const selEl = document.getElementById('ledgerlyClaimProj');
@@ -924,7 +937,7 @@
     const firestore = getDb();
     if (firestore && !window._ledgerlyCloudListening) {
       window._ledgerlyCloudListening = true;
-      firestore.collection('settings').doc('billing_ledger').onSnapshot(doc => {
+      firestore.collection('tender_inquiries').doc('billing_ledger_main').onSnapshot(doc => {
         if (doc.exists) {
           const cloud = doc.data();
           data.projects = cloud.projects || [];
@@ -961,6 +974,7 @@
       exportData,
       openProjectForm,
       editProject,
+      deleteProject,
       projectLedger,
       newProgressClaim,
       editProgressClaim,
