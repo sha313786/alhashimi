@@ -51,11 +51,36 @@
     data.company.email = 'info@alhashimillc.com';
   }
 
+  let db = null;
+  function getDb() {
+    if (db) return db;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length && typeof window !== 'undefined' && window.FIREBASE_CONFIG) {
+          firebase.initializeApp(window.FIREBASE_CONFIG);
+        }
+        if (firebase.apps.length) {
+          db = firebase.firestore();
+        }
+      }
+    } catch (e) {
+      console.warn('Billing Firestore init notice:', e);
+    }
+    return db;
+  }
+
   function save() {
     try {
       localStorage.setItem('ledgerlyData', JSON.stringify(data));
     } catch (e) {
       console.warn('Could not save billing data:', e);
+    }
+    const firestore = getDb();
+    if (firestore) {
+      firestore.collection('billing_ledger').doc('main_ledger').set({
+        ...data,
+        updatedAt: new Date().toISOString()
+      }).catch(err => console.warn('Cloud billing sync warning:', err));
     }
   }
 
@@ -729,6 +754,30 @@
         if (e.target.id === 'ledgerlyModal') closeModal();
       });
     }
+
+    const firestore = getDb();
+    if (firestore && !window._ledgerlyCloudListening) {
+      window._ledgerlyCloudListening = true;
+      firestore.collection('billing_ledger').doc('main_ledger').onSnapshot(doc => {
+        if (doc.exists) {
+          const cloud = doc.data();
+          data.projects = cloud.projects || [];
+          data.progressClaims = cloud.progressClaims || [];
+          data.receipts = cloud.receipts || [];
+          data.purchases = cloud.purchases || [];
+          data.vendors = cloud.vendors || [];
+          if (cloud.expenseCategories) data.expenseCategories = cloud.expenseCategories;
+          if (cloud.company) data.company = { ...seed.company, ...cloud.company };
+          try {
+            localStorage.setItem('ledgerlyData', JSON.stringify(data));
+          } catch (e) {}
+          render();
+        } else if (data.projects.length || data.progressClaims.length || data.purchases.length) {
+          save();
+        }
+      }, err => console.warn('Billing cloud listener notice:', err));
+    }
+
     render();
   }
 
