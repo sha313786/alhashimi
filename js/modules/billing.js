@@ -683,13 +683,34 @@
   }
 
   function toggleFullscreen() {
-    const adminModal = document.getElementById('adminProjectModal');
+    const root = document.getElementById('ledgerlyRoot');
     const btn = document.getElementById('ledgerlyFullscreenBtn');
-    if (!adminModal) return;
-    adminModal.classList.toggle('admin-modal-fullscreen');
-    if (btn) {
-      btn.textContent = adminModal.classList.contains('admin-modal-fullscreen') ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+    if (!root) return;
+
+    if (!document.fullscreenElement) {
+      if (root.requestFullscreen) {
+        root.requestFullscreen().catch(() => {
+          const adminModal = document.getElementById('adminProjectModal');
+          if (adminModal) adminModal.classList.toggle('admin-modal-fullscreen');
+        });
+      } else {
+        const adminModal = document.getElementById('adminProjectModal');
+        if (adminModal) adminModal.classList.toggle('admin-modal-fullscreen');
+      }
+      if (btn) btn.textContent = '✕ Exit Fullscreen';
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen();
+      if (btn) btn.textContent = '⛶ Fullscreen';
     }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('fullscreenchange', () => {
+      const btn = document.getElementById('ledgerlyFullscreenBtn');
+      if (btn) {
+        btn.textContent = document.fullscreenElement ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+      }
+    });
   }
 
   function initBillingModule() {
