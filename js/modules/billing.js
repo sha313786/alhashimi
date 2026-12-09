@@ -283,6 +283,7 @@
         <td><span class="ledgerly-actgroup">
           <button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProgressClaim('${c.id}')">Edit</button>
           <button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProgressClaim('${c.id}')">Delete</button>
+          ${c.taxInvoiceNo ? `<button type="button" class="ledgerly-link" onclick="LedgerlyApp.creditDebitNote('${c.id}')">CN / DN</button>` : ''}
           <button type="button" class="ledgerly-link" onclick="LedgerlyApp.printClaim('${c.id}')">Print</button>
           <button type="button" class="ledgerly-link" onclick="LedgerlyApp.claimAction('${c.id}')">${next}</button>
         </span></td>
@@ -412,16 +413,17 @@
   function editProgressClaim(id) {
     const c = data.progressClaims.find(x => x.id === id);
     if (!c) return;
+    const isTax = Boolean(c.taxInvoiceNo);
     openModal(
-      'Edit progress bill',
+      isTax ? 'Edit tax invoice / progress bill' : 'Edit progress bill',
       'Update bill details or certified amounts.',
       `<div class="ledgerly-formgrid">
         <div class="ledgerly-field"><label>Proforma no.</label><input name="proformaNo" required value="${c.proformaNo || ''}"></div>
         <div class="ledgerly-field"><label>Running bill no.</label><input name="runningBillNo" value="${c.runningBillNo || ''}"></div>
-        <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${c.date || iso(new Date())}"></div>
+        ${isTax ? `<div class="ledgerly-field"><label>Tax invoice no.</label><input name="taxInvoiceNo" required value="${c.taxInvoiceNo || ''}"></div>` : ''}
+        <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${(isTax ? c.taxDate : c.date) || iso(new Date())}"></div>
         <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" type="number" step="0.01" value="${c.progressPercent || 0}"></div>
-        <div class="ledgerly-field"><label>Bill amount (excl. VAT)</label><input name="claimAmount" type="number" step="0.01" value="${c.claimAmount || 0}"></div>
-        <div class="ledgerly-field"><label>Payment received (excl. VAT)</label><input name="proformaReceived" type="number" step="0.01" value="${c.proformaReceived || 0}"></div>
+        <div class="ledgerly-field"><label>${isTax ? 'Certified amount (excl. VAT)' : 'Bill amount (excl. VAT)'}</label><input name="claimAmount" type="number" step="0.01" value="${isTax ? (c.certifiedAmount || c.claimAmount || 0) : (c.claimAmount || 0)}"></div>
         <div class="ledgerly-field"><label>Work summary</label><input name="description" value="${c.description || ''}"></div>
       </div>
       <div class="ledgerly-dialogfoot">
@@ -441,16 +443,66 @@
 
       c.proformaNo = f.get('proformaNo');
       c.runningBillNo = f.get('runningBillNo');
-      c.date = f.get('date');
       c.progressPercent = +f.get('progressPercent') || 0;
-      c.claimAmount = amt;
-      c.proformaReceived = +f.get('proformaReceived') || 0;
       c.retentionRate = p.retentionEnabled ? (p.retentionRate || 0) : 0;
       c.retention = ret;
       c.advanceRecovery = adv;
-      c.proformaVat = vat;
-      c.proformaTotal = +(taxable + vat).toFixed(2);
       c.description = f.get('description');
+
+      if (isTax) {
+        c.taxInvoiceNo = f.get('taxInvoiceNo');
+        c.taxDate = f.get('date');
+        c.certifiedAmount = amt;
+        c.netBeforeVat = taxable;
+        c.vat = vat;
+        c.netPayable = +(taxable + vat).toFixed(2);
+      } else {
+        c.date = f.get('date');
+        c.claimAmount = amt;
+        c.proformaVat = vat;
+        c.proformaTotal = +(taxable + vat).toFixed(2);
+      }
+      save(); closeModal(); render();
+    };
+  }
+
+  function creditDebitNote(id) {
+    const c = data.progressClaims.find(x => x.id === id);
+    if (!c) return;
+    const p = data.projects.find(x => x.id === c.projectId) || {};
+    openModal(
+      'Credit Note / Debit Note',
+      `Adjust ${c.taxInvoiceNo || c.proformaNo} (${p.name || ''})`,
+      `<div class="ledgerly-formgrid">
+        <div class="ledgerly-field"><label>Note type</label><select name="noteType"><option value="credit">Credit Note (Reduce bill)</option><option value="debit">Debit Note (Add to bill)</option></select></div>
+        <div class="ledgerly-field"><label>Adjustment amount (excl. VAT) AED</label><input name="amount" type="number" step="0.01" required></div>
+        <div class="ledgerly-field" style="grid-column:1/-1;"><label>Reason / Description</label><input name="reason" required placeholder="e.g. Site variation / material deduction"></div>
+      </div>
+      <div class="ledgerly-dialogfoot">
+        <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
+        <button type="submit" class="ledgerly-btn primary">Apply Note</button>
+      </div>`
+    );
+    document.getElementById('ledgerlyMform').onsubmit = e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const isCredit = f.get('noteType') === 'credit';
+      const delta = (+f.get('amount') || 0) * (isCredit ? -1 : 1);
+      const base = (c.certifiedAmount ?? c.claimAmount ?? 0) + delta;
+      const amt = Math.max(0, base);
+      const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
+      const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
+      const taxable = Math.max(0, amt - ret - adv);
+      const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
+
+      c.certifiedAmount = amt;
+      c.retention = ret;
+      c.advanceRecovery = adv;
+      c.netBeforeVat = taxable;
+      c.vat = vat;
+      c.netPayable = +(taxable + vat).toFixed(2);
+      c.adjustment = (c.adjustment || 0) + delta;
+      c.description = `${c.description || 'Progress works'} (${isCredit ? 'CN' : 'DN'}: ${f.get('reason')})`;
       save(); closeModal(); render();
     };
   }
@@ -895,6 +947,7 @@
       projectLedger,
       newProgressClaim,
       editProgressClaim,
+      creditDebitNote,
       deleteProgressClaim,
       claimAction,
       printClaim,
