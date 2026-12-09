@@ -411,9 +411,8 @@
       const proj = data.projects.find(x => x.id === sel.value);
       const pct = parseFloat(pctEl.value) || 0;
       if (proj) {
-        const prevClaimed = projectClaims(proj).reduce((s, c) => s + (c.claimAmount || 0), 0);
         const workDone = (proj.contractValue || 0) * (pct / 100);
-        const billAmt = +Math.max(0, workDone - prevClaimed).toFixed(2);
+        const billAmt = +workDone.toFixed(2);
         amtEl.value = billAmt;
         const prevEl = document.getElementById('ledgerlyProPreview');
         if (prevEl) {
