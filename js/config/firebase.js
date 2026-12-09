@@ -9,7 +9,7 @@
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBRe3t0tC0NAJ8y3Kysn8y5Hf8gUwBrslw",
   authDomain: "alhashimillc.firebaseapp.com",
-  databaseURL: "https://alhashimillc-default-rtdb.firebaseio.com",
+  databaseURL: "https://alhashimillc-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "alhashimillc",
   storageBucket: "alhashimillc.firebasestorage.app",
   messagingSenderId: "323621606602",
