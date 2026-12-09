@@ -69,6 +69,14 @@
     return db;
   }
 
+  function setSyncStatus(text, color) {
+    const el = document.getElementById('ledgerlySyncStatus');
+    if (el) {
+      el.textContent = text;
+      if (color) el.style.color = color;
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem('ledgerlyData', JSON.stringify(data));
@@ -77,10 +85,19 @@
     }
     const firestore = getDb();
     if (firestore) {
-      firestore.collection('billing_ledger').doc('main_ledger').set({
+      setSyncStatus('● Syncing...', '#fde047');
+      const cleanPayload = JSON.parse(JSON.stringify({
         ...data,
         updatedAt: new Date().toISOString()
-      }).catch(err => console.warn('Cloud billing sync warning:', err));
+      }));
+      firestore.collection('billing_ledger').doc('main_ledger').set(cleanPayload)
+        .then(() => setSyncStatus('● Cloud Synced', '#4ade80'))
+        .catch(err => {
+          console.warn('Cloud billing sync warning:', err);
+          setSyncStatus('⚠ Sync Error', '#f87171');
+        });
+    } else {
+      setSyncStatus('○ Local Only', '#94a3b8');
     }
   }
 
@@ -524,6 +541,25 @@
     }
   }
 
+  function amountInWords(amount) {
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+      'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    function convert(n) {
+      if (n < 20) return ones[n];
+      if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
+      if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + convert(n % 100) : '');
+      if (n < 1000000) return convert(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 ? ' ' + convert(n % 1000) : '');
+      return convert(Math.floor(n / 1000000)) + ' Million' + (n % 1000000 ? ' ' + convert(n % 1000000) : '');
+    }
+    const val = Math.max(0, Number(amount || 0));
+    const whole = Math.floor(val);
+    const fils = Math.round((val - whole) * 100);
+    const dirhamsText = whole ? convert(whole) + ' UAE Dirhams' : 'Zero UAE Dirhams';
+    const filsText = fils ? ' and ' + convert(fils) + ' Fils' : '';
+    return dirhamsText + filsText + ' Only';
+  }
+
   function printClaim(id) {
     const c = data.progressClaims.find(x => x.id === id);
     if (!c) return;
@@ -533,48 +569,103 @@
     const title = isTax ? 'TAX INVOICE' : 'PROFORMA RUNNING BILL';
     const docNo = isTax ? c.taxInvoiceNo : c.proformaNo;
     const gross = isTax ? (c.certifiedAmount || c.claimAmount) : c.claimAmount;
+    const received = isTax ? (c.receiptsIncludedAtIssue || 0) : (c.proformaReceived || 0);
+    const balance = Math.max(0, gross - received);
+    const ret = c.retention || 0;
+    const adv = c.advanceRecovery || 0;
+    const beforeVat = isTax ? (c.netBeforeVat ?? Math.max(0, gross - ret - adv)) : Math.max(0, gross - ret - adv);
     const vat = isTax ? (c.vat || 0) : (c.proformaVat || 0);
     const total = isTax ? (c.netPayable || 0) : (c.proformaTotal || 0);
+    const vatRate = p.vatRate ?? data.taxRate ?? 5;
+    const fmt = n => Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    const w = window.open('', '_blank', 'width=860,height=900');
+    const w = window.open('', '_blank', 'width=900,height=950');
     if (!w) { alert('Please allow pop-ups to print the invoice.'); return; }
     w.document.write(`<!doctype html><html><head><title>${title} - ${docNo}</title>
       <style>
-        body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:36px;max-width:780px;margin:0 auto;}
-        .hdr{display:flex;justify-content:space-between;border-bottom:2px solid #b8860b;padding-bottom:16px;margin-bottom:24px;}
-        .co{font-size:20px;font-weight:800;color:#070e1e;}
-        .meta{font-size:12px;color:#4b5563;margin-top:4px;line-height:1.5;}
-        .doc{text-align:right;}
-        .doc h2{margin:0;color:#b8860b;font-size:22px;}
-        table{width:100%;border-collapse:collapse;margin-top:20px;}
-        th,td{border:1px solid #e5e7eb;padding:10px 12px;text-align:left;font-size:13px;}
-        th{background:#f9fafb;font-weight:700;}
+        *{box-sizing:border-box;}
+        body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:28px 34px;max-width:820px;margin:0 auto;font-size:12.5px;}
+        .co-box{border:1px solid #d1d5db;border-radius:8px;padding:14px 18px;background:#f9fafb;margin-bottom:14px;}
+        .co-name{font-size:18px;font-weight:800;color:#070e1e;margin-bottom:4px;}
+        .co-meta{font-size:11.5px;color:#4b5563;line-height:1.5;}
+        .doc-title{text-align:center;font-size:18px;font-weight:800;letter-spacing:0.06em;margin:10px 0 14px;color:#070e1e;}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
+        .box{border:1px solid #d1d5db;border-radius:6px;padding:8px 12px;background:#fff;}
+        .box-row{display:flex;justify-content:space-between;gap:10px;align-items:center;}
+        .lbl{color:#6b7280;font-size:11.5px;}
+        .val{font-weight:700;color:#111827;font-size:12px;}
+        .proj-box{background:#f3f4f6;min-height:68px;}
+        .proj-box .val{font-size:14px;display:block;margin-bottom:4px;}
+        table.main{width:100%;border-collapse:collapse;margin-top:14px;}
+        table.main th{background:#1f2937;color:#fff;padding:8px 10px;font-size:11.5px;text-align:left;border:1px solid #1f2937;}
+        table.main td{border:1px solid #d1d5db;padding:9px 10px;font-size:12px;}
         .num{text-align:right;font-variant-numeric:tabular-nums;}
-        .tot{font-weight:800;background:#fefce8;}
-        @media print{button{display:none;}}
+        .ctr{text-align:center;}
+        .sum-wrap{display:flex;justify-content:flex-end;margin-top:12px;}
+        table.sum{width:54%;border-collapse:collapse;}
+        table.sum td{border:1px solid #d1d5db;padding:6px 10px;font-size:12px;}
+        table.sum tr.tot{background:#f3f4f6;font-weight:800;font-size:12.5px;}
+        .words{border:1px solid #d1d5db;border-radius:6px;padding:9px 12px;margin-top:12px;background:#f9fafb;font-size:12px;}
+        .foot{text-align:center;color:#6b7280;font-size:10.5px;margin-top:24px;padding-top:10px;border-top:1px solid #e5e7eb;}
+        @media print{.no-print{display:none;}}
       </style></head><body>
-      <div class="hdr">
-        <div>
-          <div class="co">${org.name}</div>
-          <div class="meta">${org.address || ''}<br>${org.phone || ''} &middot; ${org.email || ''}${org.trn ? '<br>TRN: ' + org.trn : ''}</div>
-        </div>
-        <div class="doc">
-          <h2>${title}</h2>
-          <div class="meta"><b>No:</b> ${docNo}<br><b>Date:</b> ${showDate(c.taxDate || c.date)}<br><b>RAB:</b> ${c.runningBillNo || '—'}</div>
-        </div>
+      <div class="co-box">
+        <div class="co-name">${org.name}</div>
+        <div class="co-meta">${org.email || 'info@alhashimillc.com'}${org.address ? ' &middot; ' + org.address : ''}${org.phone ? ' &middot; ' + org.phone : ''}<br><b>TRN:</b> ${org.trn || '—'}</div>
       </div>
-      <div><b>Bill To:</b> ${p.client || '—'} (${p.name || ''} &mdash; ${p.site || ''}) ${p.clientTrn ? '&middot; TRN: ' + p.clientTrn : ''}</div>
-      <table>
-        <thead><tr><th>Description</th><th class="num">Progress</th><th class="num">Amount (AED)</th></tr></thead>
+      <div class="doc-title">${title}</div>
+      <div class="grid2">
+        <div class="box box-row"><span class="lbl">${isTax ? 'Tax invoice no.' : 'Proforma no.'}</span><span class="val">${docNo}</span></div>
+        <div class="box box-row"><span class="lbl">Issue date</span><span class="val">${showDate(c.taxDate || c.date)}</span></div>
+      </div>
+      <div class="grid2">
+        <div class="box box-row"><span class="lbl">Running bill no.</span><span class="val">${c.runningBillNo || '—'}</span></div>
+        <div class="box box-row"><span class="lbl">Project value</span><span class="val">AED ${fmt(p.contractValue)}</span></div>
+      </div>
+      <div class="grid2">
+        <div class="box"><span class="lbl">Bill to / Contact name:</span> <span class="val">${p.client || '—'}</span><div class="co-meta">${p.clientAddress || ''}</div></div>
+        <div class="box"><span class="lbl">Recipient TRN:</span><br><span class="val">${p.clientTrn || '—'}</span></div>
+      </div>
+      <div class="grid2">
+        <div class="box proj-box"><span class="val">${p.name || '—'}</span><span class="lbl">Project</span></div>
+        <div class="box proj-box"><span class="val">${p.site || '—'}</span><span class="lbl">Site</span></div>
+      </div>
+      <table class="main">
+        <thead>
+          <tr>
+            <th class="ctr" style="width:42px;">No.</th>
+            <th>Description</th>
+            <th class="ctr" style="width:100px;">Work progress this bill (%)</th>
+            <th class="num" style="width:115px;">Running bill amount AED</th>
+            <th class="num" style="width:115px;">Payment received excl. VAT AED</th>
+            <th class="num" style="width:110px;">Balance excl. VAT AED</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>${c.description || 'Electrical MEP Progress Works'}</td><td class="num">${c.progressPercent}%</td><td class="num">${AED(gross)}</td></tr>
-          ${c.retention ? `<tr><td>Less: Retention (${c.retentionRate || 0}%)</td><td class="num">—</td><td class="num">-${AED(c.retention)}</td></tr>` : ''}
-          ${c.advanceRecovery ? `<tr><td>Less: Advance Recovery</td><td class="num">—</td><td class="num">-${AED(c.advanceRecovery)}</td></tr>` : ''}
-          <tr><td>VAT (${p.vatRate ?? data.taxRate}%)</td><td class="num">—</td><td class="num">${AED(vat)}</td></tr>
-          <tr class="tot"><td colspan="2">Net Payable Total</td><td class="num">${AED(total)}</td></tr>
+          <tr>
+            <td class="ctr">1</td>
+            <td>${c.description || 'Construction progress work'}</td>
+            <td class="ctr">${c.progressPercent}%</td>
+            <td class="num">${fmt(gross)}</td>
+            <td class="num">${fmt(received)}</td>
+            <td class="num">${fmt(balance)}</td>
+          </tr>
         </tbody>
       </table>
-      <div style="margin-top:28px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;">Print / Save PDF</button></div>
+      <div class="sum-wrap">
+        <table class="sum">
+          <tr><td>Current running bill amount</td><td class="ctr" style="width:48px;">AED</td><td class="num">${fmt(gross)}</td></tr>
+          <tr><td>Retention (${c.retentionRate || 0}%)</td><td class="ctr">AED</td><td class="num">${fmt(ret)}</td></tr>
+          <tr><td>Other deduction</td><td class="ctr">AED</td><td class="num">${fmt(adv + (c.otherDeduction || 0))}</td></tr>
+          <tr><td>Adjustment / rounding</td><td class="ctr">AED</td><td class="num">${c.adjustment ? (c.adjustment > 0 ? '+' : '') + fmt(c.adjustment) : '0.00'}</td></tr>
+          <tr><td>Amount before VAT</td><td class="ctr">AED</td><td class="num">${fmt(beforeVat)}</td></tr>
+          <tr><td>VAT on current bill (${vatRate}%)</td><td class="ctr">AED</td><td class="num">${fmt(vat)}</td></tr>
+          <tr class="tot"><td>TOTAL AMOUNT</td><td class="ctr">AED</td><td class="num">${fmt(total)}</td></tr>
+        </table>
+      </div>
+      <div class="words"><b>Amount in words:</b> ${amountInWords(total)}</div>
+      <div class="foot">NB: This is an electronically generated invoice. Original signature or stamp is not required.</div>
+      <div class="no-print" style="margin-top:20px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
       </body></html>`);
     w.document.close();
   }
@@ -747,13 +838,7 @@
         if (b) { page = b.dataset.page; render(); }
       });
     }
-    const modal = document.getElementById('ledgerlyModal');
-    if (modal && !modal.dataset.bound) {
-      modal.dataset.bound = '1';
-      modal.addEventListener('click', e => {
-        if (e.target.id === 'ledgerlyModal') closeModal();
-      });
-    }
+    // Modal closes only via Cancel or Submit (no accidental backdrop close)
 
     const firestore = getDb();
     if (firestore && !window._ledgerlyCloudListening) {
@@ -771,11 +856,17 @@
           try {
             localStorage.setItem('ledgerlyData', JSON.stringify(data));
           } catch (e) {}
+          setSyncStatus('● Cloud Synced', '#4ade80');
           render();
         } else if (data.projects.length || data.progressClaims.length || data.purchases.length) {
           save();
+        } else {
+          setSyncStatus('● Cloud Ready', '#4ade80');
         }
-      }, err => console.warn('Billing cloud listener notice:', err));
+      }, err => {
+        console.warn('Billing cloud listener notice:', err);
+        setSyncStatus('⚠ Sync Error', '#f87171');
+      });
     }
 
     render();
