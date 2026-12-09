@@ -432,12 +432,24 @@
     document.getElementById('ledgerlyMform').onsubmit = e => {
       e.preventDefault();
       const f = new FormData(e.target);
+      const p = data.projects.find(x => x.id === c.projectId) || {};
+      const amt = +f.get('claimAmount') || 0;
+      const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
+      const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
+      const taxable = Math.max(0, amt - ret - adv);
+      const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
+
       c.proformaNo = f.get('proformaNo');
       c.runningBillNo = f.get('runningBillNo');
       c.date = f.get('date');
       c.progressPercent = +f.get('progressPercent') || 0;
-      c.claimAmount = +f.get('claimAmount') || 0;
+      c.claimAmount = amt;
       c.proformaReceived = +f.get('proformaReceived') || 0;
+      c.retentionRate = p.retentionEnabled ? (p.retentionRate || 0) : 0;
+      c.retention = ret;
+      c.advanceRecovery = adv;
+      c.proformaVat = vat;
+      c.proformaTotal = +(taxable + vat).toFixed(2);
       c.description = f.get('description');
       save(); closeModal(); render();
     };
