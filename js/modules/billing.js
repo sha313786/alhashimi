@@ -90,7 +90,7 @@
         ...data,
         updatedAt: new Date().toISOString()
       }));
-      firestore.collection('billing_ledger').doc('main_ledger').set(cleanPayload)
+      firestore.collection('settings').doc('billing_ledger').set(cleanPayload)
         .then(() => setSyncStatus('● Cloud Synced', '#4ade80'))
         .catch(err => {
           console.warn('Cloud billing sync warning:', err);
@@ -371,7 +371,6 @@
         <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${iso(new Date())}"></div>
         <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" id="ledgerlyClaimPct" type="number" step="0.01" required value="10"></div>
         <div class="ledgerly-field"><label>Bill amount (excl. VAT) AED</label><input name="claimAmount" id="ledgerlyClaimAmt" type="number" step="0.01" required></div>
-        <div class="ledgerly-field"><label>Payment already received (excl. VAT)</label><input name="proformaReceived" type="number" step="0.01" value="0"></div>
         <div class="ledgerly-field"><label>Work summary</label><input name="description" value="Electrical installation progress works"></div>
       </div>
       <div class="ledgerly-dialogfoot">
@@ -925,7 +924,7 @@
     const firestore = getDb();
     if (firestore && !window._ledgerlyCloudListening) {
       window._ledgerlyCloudListening = true;
-      firestore.collection('billing_ledger').doc('main_ledger').onSnapshot(doc => {
+      firestore.collection('settings').doc('billing_ledger').onSnapshot(doc => {
         if (doc.exists) {
           const cloud = doc.data();
           data.projects = cloud.projects || [];
