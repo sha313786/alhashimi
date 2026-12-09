@@ -7,12 +7,13 @@
  */
 
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAPpu9v3kckjITtmqivKZCcdOby3ebynuo",
-  authDomain: "alhashimi-projects.firebaseapp.com",
-  projectId: "alhashimi-projects",
-  storageBucket: "alhashimi-projects.firebasestorage.app",
-  messagingSenderId: "345295345202",
-  appId: "1:345295345202:web:0860970322a96671e88e2b"
+  apiKey: "AIzaSyBRe3t0tC0NAJ8y3Kysn8y5Hf8gUwBrslw",
+  authDomain: "alhashimillc.firebaseapp.com",
+  projectId: "alhashimillc",
+  storageBucket: "alhashimillc.firebasestorage.app",
+  messagingSenderId: "323621606602",
+  appId: "1:323621606602:web:243a54e7a527ab83849033",
+  measurementId: "G-KCVL7NN33M"
 };
 
 const EMAIL_CONFIG = {
