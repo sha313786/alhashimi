@@ -783,8 +783,8 @@
         <div class="box"><span class="lbl">Recipient TRN:</span><br><span class="val">${p.clientTrn || '—'}</span></div>
       </div>
       <div class="grid2">
-        <div class="box proj-box"><span class="val">${p.name || '—'}</span><span class="lbl">Project</span></div>
-        <div class="box proj-box"><span class="val">${p.site || '—'}</span><span class="lbl">Site</span></div>
+        <div class="box proj-box"><span class="lbl">Project</span><span class="val" style="margin-top:4px;">${p.name || '—'}</span></div>
+        <div class="box proj-box"><span class="lbl">Site</span><span class="val" style="margin-top:4px;">${p.site || '—'}</span></div>
       </div>
       <table class="main">
         <thead>
@@ -821,9 +821,9 @@
         </table>
       </div>
       <div class="words"><b>Amount in words:</b> ${amountInWords(total)}</div>
-      ${(org.stamp || org.signature) ? `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px;padding:0 8px;">
-        <div>${org.stamp ? `<img src="${org.stamp}" alt="Stamp" style="max-width:110px;max-height:70px;object-fit:contain;">` : ''}</div>
-        <div style="text-align:right;">${org.signature ? `<img src="${org.signature}" alt="Signature" style="max-width:130px;max-height:60px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div>` : ''}</div>
+      ${(org.stamp || org.signature) ? `<div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:24px;margin-top:18px;padding:0 8px;">
+        ${org.stamp ? `<img src="${org.stamp}" alt="Stamp" style="max-width:155px;max-height:110px;object-fit:contain;">` : ''}
+        ${org.signature ? `<div style="text-align:right;"><img src="${org.signature}" alt="Signature" style="max-width:140px;max-height:65px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div></div>` : ''}
       </div>` : ''}
       <div class="foot">NB: This is an electronically generated invoice. Original signature or stamp is not required.</div>
       <div class="no-print" style="margin-top:20px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
