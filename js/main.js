@@ -28,6 +28,7 @@ if (typeof document !== 'undefined') {
     if (typeof initBackToTop === 'function') initBackToTop();
     if (typeof initFileUploadPreview === 'function') initFileUploadPreview();
     if (typeof initScrollSpy === 'function') initScrollSpy();
+    if (typeof initUI === 'function') initUI();
   }
 
   if (document.readyState === 'loading') {
