@@ -51,22 +51,22 @@
     data.company.email = 'info@alhashimillc.com';
   }
 
-  let db = null;
-  function getDb() {
-    if (db) return db;
+  let rtdb = null;
+  function getRtdb() {
+    if (rtdb) return rtdb;
     try {
       if (typeof firebase !== 'undefined') {
         if (!firebase.apps.length && typeof window !== 'undefined' && window.FIREBASE_CONFIG) {
           firebase.initializeApp(window.FIREBASE_CONFIG);
         }
-        if (firebase.apps.length) {
-          db = firebase.firestore();
+        if (firebase.apps.length && typeof firebase.database === 'function') {
+          rtdb = firebase.database();
         }
       }
     } catch (e) {
-      console.warn('Billing Firestore init notice:', e);
+      console.warn('Billing RTDB init notice:', e);
     }
-    return db;
+    return rtdb;
   }
 
   function setSyncStatus(text, color) {
@@ -83,14 +83,14 @@
     } catch (e) {
       console.warn('Could not save billing data:', e);
     }
-    const firestore = getDb();
-    if (firestore) {
+    const dbRef = getRtdb();
+    if (dbRef) {
       setSyncStatus('● Syncing...', '#fde047');
       const cleanPayload = JSON.parse(JSON.stringify({
         ...data,
         billingUpdatedAt: new Date().toISOString()
       }));
-      firestore.collection('tender_inquiries').doc('billing_ledger_main').set(cleanPayload)
+      dbRef.ref('billing_ledger').set(cleanPayload)
         .then(() => setSyncStatus('● Cloud Synced', '#4ade80'))
         .catch(err => {
           console.warn('Cloud billing sync warning:', err);
@@ -938,12 +938,12 @@
     }
     // Modal closes only via Cancel or Submit (no accidental backdrop close)
 
-    const firestore = getDb();
-    if (firestore && !window._ledgerlyCloudListening) {
+    const dbRef = getRtdb();
+    if (dbRef && !window._ledgerlyCloudListening) {
       window._ledgerlyCloudListening = true;
-      firestore.collection('tender_inquiries').doc('billing_ledger_main').onSnapshot(doc => {
-        if (doc.exists) {
-          const cloud = doc.data();
+      dbRef.ref('billing_ledger').on('value', snapshot => {
+        const cloud = snapshot.val();
+        if (cloud) {
           data.projects = cloud.projects || [];
           data.progressClaims = cloud.progressClaims || [];
           data.receipts = cloud.receipts || [];

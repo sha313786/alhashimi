@@ -1,0 +1,64 @@
+[debug] [2026-12-09T11:51:29.593Z] ----------------------------------------------------------------------
+[debug] [2026-12-09T11:51:29.596Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\SRB TROLLERSYT\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only firestore:rules --project alhashimillc --debug
+[debug] [2026-12-09T11:51:29.596Z] CLI Version:   15.38.1
+[debug] [2026-12-09T11:51:29.596Z] Platform:      win32
+[debug] [2026-12-09T11:51:29.596Z] Node Version:  v26.14.0
+[debug] [2026-12-09T11:51:29.597Z] Detected Agent: unknown
+[debug] [2026-12-09T11:51:29.597Z] Time:          Wed Dec 09 2026 17:21:29 GMT+0530 (India Standard Time)
+[debug] [2026-12-09T11:51:29.597Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-09T11:51:31.046Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-09T11:51:31.046Z] > authorizing via signed-in user (aneesmattul2@gmail.com)
+[debug] [2026-12-09T11:51:31.047Z] [iam] checking project alhashimillc for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-12-09T11:51:31.056Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:31.056Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:31.057Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/alhashimillc:testIamPermissions [none]
+[debug] [2026-12-09T11:51:31.058Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/alhashimillc:testIamPermissions  x-goog-user-project=alhashimillc
+[debug] [2026-12-09T11:51:31.058Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/alhashimillc:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-12-09T11:51:32.357Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/alhashimillc:testIamPermissions 200
+[debug] [2026-12-09T11:51:32.357Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/alhashimillc:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[info] 
+[info] === Deploying to 'alhashimillc'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[debug] [2026-12-09T11:51:32.363Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:32.363Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:32.363Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/alhashimillc/databases/(default) [none]
+[debug] [2026-12-09T11:51:35.114Z] <<< [apiv2][status] GET https://firestore.googleapis.com/v1/projects/alhashimillc/databases/(default) 200
+[debug] [2026-12-09T11:51:35.115Z] <<< [apiv2][body] GET https://firestore.googleapis.com/v1/projects/alhashimillc/databases/(default) {"name":"projects/alhashimillc/databases/(default)","uid":"10ced51f-b12b-4aa1-a3ce-ec0112fddd78","createTime":"2026-12-09T11:27:41.828016Z","updateTime":"2026-12-09T11:27:41.828016Z","locationId":"me-central1","type":"FIRESTORE_NATIVE","concurrencyMode":"PESSIMISTIC","versionRetentionPeriod":"3600s","earliestVersionTime":"2026-12-09T11:27:41.828016Z","appEngineIntegrationMode":"DISABLED","pointInTimeRecoveryEnablement":"POINT_IN_TIME_RECOVERY_DISABLED","deleteProtectionState":"DELETE_PROTECTION_DISABLED","databaseEdition":"STANDARD","freeTier":true,"realtimeUpdatesMode":"REALTIME_UPDATES_MODE_ENABLED","etag":"IMWX0KWhxpgDMNjr1q+cxpgD"}
+[info] i  cloud.firestore: checking firestore.rules for compilation errors... 
+[debug] [2026-12-09T11:51:35.116Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:35.116Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:35.117Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc:test [none]
+[debug] [2026-12-09T11:51:35.117Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc:test [omitted]
+[debug] [2026-12-09T11:51:36.495Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc:test 200
+[debug] [2026-12-09T11:51:36.495Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc:test {}
+[info] +  cloud.firestore: rules file firestore.rules compiled successfully 
+[debug] [2026-12-09T11:51:36.497Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:36.497Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:36.497Z] >>> [apiv2][query] GET https://firebaserules.googleapis.com/v1/projects/alhashimillc/releases pageSize=10&pageToken=
+[debug] [2026-12-09T11:51:37.874Z] <<< [apiv2][status] GET https://firebaserules.googleapis.com/v1/projects/alhashimillc/releases 200
+[debug] [2026-12-09T11:51:37.874Z] <<< [apiv2][body] GET https://firebaserules.googleapis.com/v1/projects/alhashimillc/releases {}
+[info] i  firestore: uploading rules firestore.rules... 
+[debug] [2026-12-09T11:51:37.876Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:37.876Z] Checked if tokens are valid: true, expires at: 1796820365266
+[debug] [2026-12-09T11:51:37.877Z] >>> [apiv2][query] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc/rulesets [none]
+[debug] [2026-12-09T11:51:37.877Z] >>> [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc/rulesets [omitted]
+[debug] [2026-12-09T11:51:38.387Z] <<< [apiv2][status] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc/rulesets 400
+[debug] [2026-12-09T11:51:38.387Z] <<< [apiv2][body] POST https://firebaserules.googleapis.com/v1/projects/alhashimillc/rulesets {"error":{"code":400,"message":"Request contains an invalid argument.","status":"INVALID_ARGUMENT"}}
+[error] 
+[error] Error: Request to https://firebaserules.googleapis.com/v1/projects/alhashimillc/rulesets had HTTP Error: 400, Request contains an invalid argument.
+[debug] [2026-12-09T11:51:38.390Z] Error Context: {
+  "body": {
+    "error": {
+      "code": 400,
+      "message": "Request contains an invalid argument.",
+      "status": "INVALID_ARGUMENT"
+    }
+  },
+  "response": {
+    "statusCode": 400
+  }
+}
