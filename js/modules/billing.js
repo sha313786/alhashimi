@@ -138,6 +138,14 @@
 
   const cashReceived = c => data.receipts.filter(r => r.claimId === c.id).reduce((s, r) => s + r.amount, 0);
   const projectClaims = p => data.progressClaims.filter(c => c.projectId === p.id);
+  const projectReceivedToDate = p => {
+    const opening = p.openingReceived || 0;
+    const prevBeforeVat = projectClaims(p).reduce((s, c) => {
+      const bv = c.taxInvoiceNo ? (c.netBeforeVat || 0) : (c.proformaBeforeVat || 0);
+      return s + bv;
+    }, 0);
+    return +(opening + prevBeforeVat).toFixed(2);
+  };
   const openingLeft = p => Math.max(0, (p.openingReceived || 0) - (p.openingAllocated || 0));
   const dueAmount = c => {
     const base = c.netBeforeVat ?? Math.max(0, (c.netPayable || 0) - (c.vat || 0));
@@ -409,7 +417,7 @@
         amtEl.value = billAmt;
         const prevEl = document.getElementById('ledgerlyProPreview');
         if (prevEl) {
-          const rec = proj.openingReceived || 0;
+          const rec = projectReceivedToDate(proj);
           const bal = Math.max(0, billAmt - rec);
           const ret = proj.retentionEnabled ? +(billAmt * ((proj.retentionRate || 0) / 100)).toFixed(2) : 0;
           const adv = proj.advanceRecoveryRate ? +(bal * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
@@ -429,7 +437,7 @@
       const f = new FormData(e.target);
       const p = data.projects.find(x => x.id === f.get('projectId'));
       const amt = +f.get('claimAmount') || 0;
-      const rec = p.openingReceived || 0;
+      const rec = projectReceivedToDate(p);
       const afterRec = Math.max(0, amt - rec);
       const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
       const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
@@ -447,6 +455,7 @@
         retentionRate: p.retentionEnabled ? (p.retentionRate || 0) : 0,
         retention: ret,
         advanceRecovery: adv,
+        proformaBeforeVat: taxable,
         proformaVat: vat,
         proformaTotal: +(taxable + vat).toFixed(2),
         description: f.get('description'),
