@@ -762,9 +762,12 @@
         .foot{text-align:center;color:#6b7280;font-size:10.5px;margin-top:24px;padding-top:10px;border-top:1px solid #e5e7eb;}
         @media print{.no-print{display:none;}}
       </style></head><body>
-      <div class="co-box">
-        <div class="co-name">${org.name}</div>
-        <div class="co-meta">${org.email || 'info@alhashimillc.com'}${org.address ? ' &middot; ' + org.address : ''}${org.phone ? ' &middot; ' + org.phone : ''}<br><b>TRN:</b> ${org.trn || '—'}</div>
+      <div class="co-box" style="display:flex;align-items:center;gap:14px;">
+        ${org.logo ? `<img src="${org.logo}" alt="Logo" style="max-width:110px;max-height:58px;object-fit:contain;">` : ''}
+        <div>
+          <div class="co-name">${org.name}</div>
+          <div class="co-meta">${org.email || 'info@alhashimillc.com'}${org.address ? ' &middot; ' + org.address : ''}${org.phone ? ' &middot; ' + org.phone : ''}<br><b>TRN:</b> ${org.trn || '—'}</div>
+        </div>
       </div>
       <div class="doc-title">${title}</div>
       <div class="grid2">
@@ -818,6 +821,10 @@
         </table>
       </div>
       <div class="words"><b>Amount in words:</b> ${amountInWords(total)}</div>
+      ${(org.stamp || org.signature) ? `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px;padding:0 8px;">
+        <div>${org.stamp ? `<img src="${org.stamp}" alt="Stamp" style="max-width:110px;max-height:70px;object-fit:contain;">` : ''}</div>
+        <div style="text-align:right;">${org.signature ? `<img src="${org.signature}" alt="Signature" style="max-width:130px;max-height:60px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div>` : ''}</div>
+      </div>` : ''}
       <div class="foot">NB: This is an electronically generated invoice. Original signature or stamp is not required.</div>
       <div class="no-print" style="margin-top:20px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
       </body></html>`);
