@@ -588,10 +588,7 @@
       };
     } else if (c.status === 'Certified') {
       const cert = c.certifiedAmount || c.claimAmount;
-      const ret = p.retentionEnabled ? +(cert * (p.retentionRate || 0) / 100).toFixed(2) : 0;
-      const adv = p.advanceRecoveryRate ? +(cert * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
-      const netBeforeVat = Math.max(0, cert - ret - adv);
-      const vat = p.vatEnabled !== false ? +(netBeforeVat * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
+      const received = Math.max(cashReceived(c), c.proformaReceived || 0, p.openingReceived || 0);
       const seqNum = (data.company?.taxSerialStart || 1) + data.progressClaims.filter(x => x.taxInvoiceNo).length;
       const digits = data.company?.taxSerialDigits || 4;
       const prefix = data.company?.taxPrefix || 'TI';
@@ -601,30 +598,67 @@
         .replace('{YEAR}', new Date().getFullYear())
         .replace('{SEQ}', String(seqNum).padStart(digits, '0'));
       openModal(
-        'Issue Tax Invoice',
-        'Confirm tax invoice number and date.',
+        'Issue tax invoice',
+        'Retention and optional advance recovery apply to the current balance excluding VAT.',
         `<div class="ledgerly-formgrid">
-          <div class="ledgerly-field"><label>Tax Invoice No.</label><input name="taxInvoiceNo" required value="${invNo}"></div>
-          <div class="ledgerly-field"><label>Invoice Date</label><input name="taxDate" type="date" value="${iso(new Date())}"></div>
-          <div class="ledgerly-field"><label>Net Before VAT AED</label><input readonly value="${netBeforeVat}"></div>
-          <div class="ledgerly-field"><label>VAT (${p.vatRate ?? data.taxRate}%) AED</label><input readonly value="${vat}"></div>
+          <div class="ledgerly-field"><label>Tax invoice number</label><input name="taxInvoiceNo" required value="${invNo}"></div>
+          <div class="ledgerly-field"><label>Issue date</label><input name="taxDate" type="date" value="${iso(new Date())}"></div>
+          <div class="ledgerly-field"><label>Supply date if different</label><input name="supplyDate" type="date"></div>
+          <div class="ledgerly-field"><label>Certified work amount AED</label><input readonly value="${AED(cert)}"></div>
+          <div class="ledgerly-field"><label>Retention rate (%)</label><input name="retentionRate" id="tiRetRate" type="number" step="0.01" value="${p.retentionEnabled ? (p.retentionRate ?? 10) : 0}"></div>
+          <div class="ledgerly-field"><label>Advance recovery rate (%) &middot; zero if not applicable</label><input name="advanceRate" id="tiAdvRate" type="number" step="0.01" value="${p.advanceRecoveryRate || 0}"></div>
+          <div class="ledgerly-field"><label>Other deduction AED</label><input name="otherDeduction" id="tiOther" type="number" step="0.01" value="0"></div>
+          <div class="ledgerly-field"><label>Adjustment / rounding (+ add, &minus; deduct) AED</label><input name="adjustment" id="tiAdj" type="number" step="0.01" value="0"></div>
+          <div class="ledgerly-field"><label>VAT applies</label><select name="vatEnabled" id="tiVatOn"><option value="${p.vatEnabled !== false ? 'true' : 'false'}">Use project setting</option><option value="true">Yes</option><option value="false">No</option></select></div>
+          <div class="ledgerly-field"><label>VAT rate (%)</label><input name="vatRate" id="tiVatRate" type="number" step="0.01" value="${p.vatRate ?? data.taxRate ?? 5}"></div>
         </div>
+        <div id="tiPreview" class="ledgerly-notice" style="margin-top:12px;"></div>
         <div class="ledgerly-dialogfoot">
           <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
-          <button type="submit" class="ledgerly-btn primary">Issue Tax Invoice</button>
+          <button type="submit" class="ledgerly-btn primary">Issue tax invoice</button>
         </div>`
       );
+      const calcTi = () => {
+        const rr = parseFloat(document.getElementById('tiRetRate')?.value) || 0;
+        const ar = parseFloat(document.getElementById('tiAdvRate')?.value) || 0;
+        const other = parseFloat(document.getElementById('tiOther')?.value) || 0;
+        const adj = parseFloat(document.getElementById('tiAdj')?.value) || 0;
+        const vatOn = document.getElementById('tiVatOn')?.value === 'true';
+        const vr = parseFloat(document.getElementById('tiVatRate')?.value) || 0;
+        const curBal = Math.max(0, cert - received);
+        const ret = +(cert * rr / 100).toFixed(2);
+        const adv = ar ? +(curBal * ar / 100).toFixed(2) : 0;
+        const beforeVat = Math.max(0, curBal - ret - adv - other + adj);
+        const vat = vatOn ? +(beforeVat * vr / 100).toFixed(2) : 0;
+        const prevEl = document.getElementById('tiPreview');
+        if (prevEl) {
+          prevEl.innerHTML = `Certified amount ${AED(cert)} &minus; received ex. VAT ${AED(received)} = current balance ${AED(curBal)}<br>&minus; retention ${AED(ret)} &minus; advance ${adv ? AED(adv) : 'not applicable'} &minus; other ${AED(other)} + adjustment ${AED(adj)}<br>Amount before VAT ${AED(beforeVat)} + VAT ${AED(vat)} = <b>${AED(beforeVat + vat)}</b>`;
+        }
+        return { rr, ret, adv, other, adj, vatOn, vr, beforeVat, vat };
+      };
+      ['tiRetRate', 'tiAdvRate', 'tiOther', 'tiAdj', 'tiVatOn', 'tiVatRate'].forEach(elId => {
+        const el = document.getElementById(elId);
+        if (el) el.addEventListener('input', calcTi);
+      });
+      calcTi();
       document.getElementById('ledgerlyMform').onsubmit = e => {
         e.preventDefault();
         const f = new FormData(e.target);
+        const r = calcTi();
         c.taxInvoiceNo = f.get('taxInvoiceNo');
         c.taxDate = f.get('taxDate');
-        c.retention = ret;
-        c.advanceRecovery = adv;
-        c.netBeforeVat = netBeforeVat;
-        c.vat = vat;
-        c.netPayable = +(netBeforeVat + vat).toFixed(2);
-        c.receiptsIncludedAtIssue = c.proformaReceived || 0;
+        c.supplyDate = f.get('supplyDate');
+        c.retentionRate = r.rr;
+        c.retention = r.ret;
+        c.advanceRecovery = r.adv;
+        c.otherDeduction = r.other;
+        c.adjustment = r.adj;
+        c.netBeforeVat = r.beforeVat;
+        c.vatRate = r.vr;
+        c.vat = r.vat;
+        c.netPayable = +(r.beforeVat + r.vat).toFixed(2);
+        c.receiptsIncludedAtIssue = cashReceived(c);
+        c.proformaReceived = received;
         c.status = 'Tax invoice issued';
         save(); closeModal(); render();
       };
