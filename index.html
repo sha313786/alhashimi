@@ -1775,7 +1775,11 @@
             <span id="cloudSyncDot" style="width:10px; height:10px; border-radius:50%; background:#eab308; display:inline-block; box-shadow:0 0 8px #eab308;"></span>
             <span id="cloudSyncText" style="color:#fde047; font-weight:700;">Cloud Live Sync: Ready for Firebase Config</span>
           </div>
-          <span id="cloudSyncSubtext" style="color:#94a3b8; font-size:0.75rem;">Automatic Global Sync</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="cloudSyncSubtext" style="color:#94a3b8; font-size:0.75rem;">Automatic Global Sync</span>
+            <button type="button" id="adminChangePinBtn" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.75rem; color:var(--gold-light); border-color:var(--gold-border);">🔑 Change PIN</button>
+            <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.75rem; color:#f87171; border-color:rgba(248,113,113,0.35);">🔒 Logout</button>
+          </div>
         </div>
 
         <div class="admin-nav-tabs">
@@ -2133,7 +2137,7 @@
   <script src="js/modules/partners.js?v=6.4"></script>
   <script src="js/modules/rfq.js?v=6.5"></script>
   <script src="js/modules/ui.js?v=6.5"></script>
-  <script src="js/modules/billing.js?v=6.5"></script>
+  <script src="js/modules/billing.js?v=6.6"></script>
 
   <!-- Main Application Coordinator -->
   <script src="js/main.js?v=6.5"></script>

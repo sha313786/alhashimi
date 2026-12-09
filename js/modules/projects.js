@@ -337,6 +337,8 @@ function initProjectPortfolio() {
   const adminPinInput = document.getElementById('adminPinInput');
   const adminUnlockBtn = document.getElementById('adminUnlockBtn');
   const adminDemoUnlockBtn = document.getElementById('adminDemoUnlockBtn');
+  const adminChangePinBtn = document.getElementById('adminChangePinBtn');
+  const adminLogoutBtn = document.getElementById('adminLogoutBtn');
   const adminPinError = document.getElementById('adminPinError');
 
   const tabAddBtn = document.getElementById('adminTabAddBtn');
@@ -541,10 +543,20 @@ function initProjectPortfolio() {
     });
   }
 
-  // PIN Unlock Verification
+  // PIN Unlock Verification (supports custom PIN synced via localStorage + Cloud Firestore)
+  let activeAdminPin = localStorage.getItem('alhashimi_admin_pin') || '1988';
+  if (db) {
+    db.collection('settings').doc('admin_config').get().then(doc => {
+      if (doc.exists && doc.data().adminPin) {
+        activeAdminPin = String(doc.data().adminPin);
+        localStorage.setItem('alhashimi_admin_pin', activeAdminPin);
+      }
+    }).catch(() => {});
+  }
+
   function verifyPin() {
     const pin = adminPinInput ? adminPinInput.value.trim() : '';
-    if (pin === '1988') {
+    if (pin === activeAdminPin) {
       sessionStorage.setItem('alhashimi_admin_auth', 'true');
       if (adminAuthView) adminAuthView.style.display = 'none';
       if (adminDashboardView) adminDashboardView.style.display = 'block';
@@ -578,6 +590,48 @@ function initProjectPortfolio() {
       switchAdminTab('add');
       renderManageList();
       showToast('Quick demo admin access granted.');
+    });
+  }
+
+  if (adminChangePinBtn) {
+    adminChangePinBtn.addEventListener('click', () => {
+      const current = prompt('Enter current Admin PIN:');
+      if (current === null) return;
+      if (current.trim() !== activeAdminPin) {
+        alert('Incorrect current PIN.');
+        return;
+      }
+      const nextPin = prompt('Enter new Admin PIN (at least 4 characters):');
+      if (nextPin === null) return;
+      const trimmed = nextPin.trim();
+      if (trimmed.length < 4) {
+        alert('PIN must be at least 4 characters.');
+        return;
+      }
+      activeAdminPin = trimmed;
+      localStorage.setItem('alhashimi_admin_pin', trimmed);
+      if (db) {
+        db.collection('settings').doc('admin_config').set({
+          adminPin: trimmed,
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).catch(err => console.warn('Cloud PIN save warning:', err));
+      }
+      showToast('Admin PIN updated & synced to Cloud!');
+    });
+  }
+
+  if (adminLogoutBtn) {
+    adminLogoutBtn.addEventListener('click', () => {
+      sessionStorage.removeItem('alhashimi_admin_auth');
+      if (adminModal) adminModal.classList.remove('admin-modal-fullscreen');
+      if (adminDashboardView) adminDashboardView.style.display = 'none';
+      if (adminAuthView) adminAuthView.style.display = 'block';
+      if (adminPinInput) {
+        adminPinInput.value = '';
+        setTimeout(() => adminPinInput.focus(), 150);
+      }
+      if (adminPinError) adminPinError.style.display = 'none';
+      showToast('Logged out of Admin Center.');
     });
   }
 

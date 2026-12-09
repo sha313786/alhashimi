@@ -683,12 +683,12 @@
   }
 
   function toggleFullscreen() {
-    const root = document.getElementById('ledgerlyRoot');
+    const adminModal = document.getElementById('adminProjectModal');
     const btn = document.getElementById('ledgerlyFullscreenBtn');
-    if (!root) return;
-    root.classList.toggle('fullscreen');
+    if (!adminModal) return;
+    adminModal.classList.toggle('admin-modal-fullscreen');
     if (btn) {
-      btn.textContent = root.classList.contains('fullscreen') ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+      btn.textContent = adminModal.classList.contains('admin-modal-fullscreen') ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
     }
   }
 

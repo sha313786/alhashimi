@@ -17,12 +17,15 @@
   line-height: 1.5;
 }
 
-.ledgerly-root.fullscreen {
-  position: fixed;
-  inset: 14px;
-  z-index: 9999;
-  min-height: auto;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+dialog.admin-modal.admin-modal-fullscreen {
+  width: 98vw !important;
+  max-width: 98vw !important;
+  height: 95vh !important;
+  max-height: 95vh !important;
+}
+
+dialog.admin-modal.admin-modal-fullscreen .ledgerly-root {
+  min-height: calc(95vh - 180px);
 }
 
 .ledgerly-root .num {
