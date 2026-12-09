@@ -400,8 +400,10 @@
       if (proj) {
         const prevClaimed = projectClaims(proj).reduce((s, c) => s + (c.claimAmount || 0), 0);
         const prevOpening = proj.openingReceived || 0;
-        const cumulativeTarget = (proj.contractValue || 0) * (pct / 100);
-        amtEl.value = +Math.max(0, cumulativeTarget - prevClaimed - prevOpening).toFixed(2);
+        const retRate = proj.retentionEnabled ? (proj.retentionRate || 0) : 0;
+        const workDone = (proj.contractValue || 0) * (pct / 100);
+        const retAmt = workDone * (retRate / 100);
+        amtEl.value = +Math.max(0, workDone - retAmt - prevClaimed - prevOpening).toFixed(2);
       }
     };
     const selEl = document.getElementById('ledgerlyClaimProj');
@@ -414,10 +416,10 @@
       const f = new FormData(e.target);
       const p = data.projects.find(x => x.id === f.get('projectId'));
       const amt = +f.get('claimAmount') || 0;
-      const rec = +f.get('proformaReceived') || 0;
+      const rec = p.openingReceived || 0;
       const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
       const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
-      const taxable = Math.max(0, amt - ret - adv);
+      const taxable = Math.max(0, amt - ret - adv - rec);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
       data.progressClaims.push({
         id: 'c_' + Date.now(),
@@ -466,9 +468,10 @@
       const f = new FormData(e.target);
       const p = data.projects.find(x => x.id === c.projectId) || {};
       const amt = +f.get('claimAmount') || 0;
+      const rec = c.proformaReceived ?? (p.openingReceived || 0);
       const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
       const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
-      const taxable = Math.max(0, amt - ret - adv);
+      const taxable = Math.max(0, amt - ret - adv - rec);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
 
       c.proformaNo = f.get('proformaNo');
@@ -750,9 +753,10 @@
         <table class="sum">
           <tr><td>Current running bill amount</td><td class="ctr" style="width:48px;">AED</td><td class="num">${fmt(gross)}</td></tr>
           <tr><td>Retention (${c.retentionRate || 0}%)</td><td class="ctr">AED</td><td class="num">${fmt(ret)}</td></tr>
+          <tr><td>Payment received (excl. VAT)</td><td class="ctr">AED</td><td class="num">${fmt(received)}</td></tr>
           <tr><td>Other deduction</td><td class="ctr">AED</td><td class="num">${fmt(adv + (c.otherDeduction || 0))}</td></tr>
           <tr><td>Adjustment / rounding</td><td class="ctr">AED</td><td class="num">${c.adjustment ? (c.adjustment > 0 ? '+' : '') + fmt(c.adjustment) : '0.00'}</td></tr>
-          <tr><td>Amount before VAT</td><td class="ctr">AED</td><td class="num">${fmt(beforeVat)}</td></tr>
+          <tr><td>Current Amount Due (before VAT)</td><td class="ctr">AED</td><td class="num">${fmt(beforeVat)}</td></tr>
           <tr><td>VAT on current bill (${vatRate}%)</td><td class="ctr">AED</td><td class="num">${fmt(vat)}</td></tr>
           <tr class="tot"><td>TOTAL AMOUNT</td><td class="ctr">AED</td><td class="num">${fmt(total)}</td></tr>
         </table>
