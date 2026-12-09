@@ -94,7 +94,7 @@
         .then(() => setSyncStatus('● Cloud Synced', '#4ade80'))
         .catch(err => {
           console.warn('Cloud billing sync warning:', err);
-          setSyncStatus('⚠ Sync Error', '#f87171');
+          setSyncStatus('⚠ Sync Error: ' + (err.code || err.message || 'unknown'), '#f87171');
         });
     } else {
       setSyncStatus('○ Local Only', '#94a3b8');
@@ -365,12 +365,12 @@
       'New proforma / progress bill',
       'Enter the running bill amount and any payment already received.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Project</label><select name="projectId">${data.projects.map(p => `<option value="${p.id}" ${p.id === projectId ? 'selected' : ''}>${p.name} &mdash; ${p.client}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Project</label><select name="projectId" id="ledgerlyClaimProj">${data.projects.map(p => `<option value="${p.id}" ${p.id === projectId ? 'selected' : ''}>${p.name} &mdash; ${p.client}</option>`).join('')}</select></div>
         <div class="ledgerly-field"><label>Proforma number</label><input name="proformaNo" required value="PF-${String(num).padStart(3, '0')}"></div>
         <div class="ledgerly-field"><label>Running bill no. (RAB)</label><input name="runningBillNo" value="RAB-${String(num).padStart(2, '0')}"></div>
         <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${iso(new Date())}"></div>
-        <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" type="number" step="0.01" required value="10"></div>
-        <div class="ledgerly-field"><label>Bill amount (excl. VAT) AED</label><input name="claimAmount" type="number" step="0.01" required></div>
+        <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" id="ledgerlyClaimPct" type="number" step="0.01" required value="10"></div>
+        <div class="ledgerly-field"><label>Bill amount (excl. VAT) AED</label><input name="claimAmount" id="ledgerlyClaimAmt" type="number" step="0.01" required></div>
         <div class="ledgerly-field"><label>Payment already received (excl. VAT)</label><input name="proformaReceived" type="number" step="0.01" value="0"></div>
         <div class="ledgerly-field"><label>Work summary</label><input name="description" value="Electrical installation progress works"></div>
       </div>
@@ -379,6 +379,24 @@
         <button type="submit" class="ledgerly-btn primary">Create proforma</button>
       </div>`
     );
+    const syncClaimAmt = () => {
+      const sel = document.getElementById('ledgerlyClaimProj');
+      const pctEl = document.getElementById('ledgerlyClaimPct');
+      const amtEl = document.getElementById('ledgerlyClaimAmt');
+      if (!sel || !pctEl || !amtEl) return;
+      const proj = data.projects.find(x => x.id === sel.value);
+      const pct = parseFloat(pctEl.value) || 0;
+      if (proj) {
+        const prevClaimed = projectClaims(proj).reduce((s, c) => s + (c.claimAmount || 0), 0);
+        const cumulativeTarget = (proj.contractValue || 0) * (pct / 100);
+        amtEl.value = +Math.max(0, cumulativeTarget - prevClaimed).toFixed(2);
+      }
+    };
+    const selEl = document.getElementById('ledgerlyClaimProj');
+    const pctInput = document.getElementById('ledgerlyClaimPct');
+    if (selEl) selEl.addEventListener('change', syncClaimAmt);
+    if (pctInput) pctInput.addEventListener('input', syncClaimAmt);
+    syncClaimAmt();
     document.getElementById('ledgerlyMform').onsubmit = e => {
       e.preventDefault();
       const f = new FormData(e.target);
@@ -929,7 +947,7 @@
         }
       }, err => {
         console.warn('Billing cloud listener notice:', err);
-        setSyncStatus('⚠ Sync Error', '#f87171');
+        setSyncStatus('⚠ Sync Error: ' + (err.code || err.message || 'unknown'), '#f87171');
       });
     }
 
