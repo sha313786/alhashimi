@@ -768,12 +768,14 @@
     const title = isTax ? 'TAX INVOICE' : 'PROFORMA RUNNING BILL';
     const docNo = isTax ? c.taxInvoiceNo : c.proformaNo;
     const gross = isTax ? (c.certifiedAmount || c.claimAmount) : c.claimAmount;
-    const received = isTax ? (c.receiptsIncludedAtIssue || p.openingReceived || 0) : (c.proformaReceived || p.openingReceived || 0);
+    const received = isTax ? (c.proformaReceived || c.receiptsIncludedAtIssue || p.openingReceived || 0) : (c.proformaReceived || p.openingReceived || 0);
     const balance = Math.max(0, gross - received);
     const ret = p.retentionEnabled ? +(gross * ((c.retentionRate ?? p.retentionRate ?? 0) / 100)).toFixed(2) : (c.retention || 0);
     const adv = c.advanceRecovery || 0;
-    const beforeVat = Math.max(0, balance - ret - adv);
-    const vatRate = p.vatRate ?? data.taxRate ?? 5;
+    const other = c.otherDeduction || 0;
+    const adj = c.adjustment || 0;
+    const beforeVat = Math.max(0, balance - ret - adv - other + adj);
+    const vatRate = c.vatRate ?? p.vatRate ?? data.taxRate ?? 5;
     const vat = p.vatEnabled !== false ? +(beforeVat * (vatRate / 100)).toFixed(2) : 0;
     const total = +(beforeVat + vat).toFixed(2);
     const fmt = n => Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
