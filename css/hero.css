@@ -181,3 +181,90 @@
   font-size: 0.78rem;
   color: #94a3b8;
 }
+
+/* Kachoras-inspired 2x2 Discipline Chips & 2x2 Showcase Grid */
+.hero-discipline-chips {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+  max-width: 460px;
+}
+
+.discipline-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.discipline-chip:hover {
+  border-color: var(--gold-light);
+  background: rgba(184, 134, 11, 0.14);
+  color: #ffffff;
+}
+
+.chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-light);
+  flex-shrink: 0;
+}
+
+.hero-showcase-card {
+  background: rgba(13, 23, 46, 0.85);
+  border: 1px solid var(--gold-border);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.hero-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.showcase-tile {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.showcase-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.showcase-tile:hover img {
+  transform: scale(1.05);
+}
+
+.showcase-label {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 22px 10px 8px;
+  background: linear-gradient(to top, rgba(7, 14, 30, 0.92), transparent);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.hero-section > .container .hero-stats-row {
+  margin-top: 38px;
+}

@@ -160,7 +160,7 @@ function initUI() {
     const cleanId = (targetId || '').replace(/^#/, '');
     if (!cleanId || cleanId === 'hero' || cleanId === 'home') {
       mainSections.forEach(sec => {
-        sec.style.display = sec.id === 'hero' ? '' : 'none';
+        sec.style.display = (sec.id === 'hero' || sec.id === 'about' || sec.id === 'awards') ? '' : 'none';
       });
     } else {
       const exists = mainSections.some(sec => sec.id === cleanId);

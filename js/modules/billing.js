@@ -870,14 +870,37 @@
         <div class="ledgerly-field"><label>Email</label><input name="email" value="${c.email || ''}"></div>
         <div class="ledgerly-field"><label>Address</label><input name="address" value="${c.address || ''}"></div>
         <div class="ledgerly-field"><label>Date format</label><select name="dateFormat"><option ${c.dateFormat === 'DD/MM/YYYY' ? 'selected' : ''}>DD/MM/YYYY</option><option ${c.dateFormat === 'MM/DD/YYYY' ? 'selected' : ''}>MM/DD/YYYY</option><option ${c.dateFormat === 'YYYY-MM-DD' ? 'selected' : ''}>YYYY-MM-DD</option></select></div>
+        <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px;">
+          <div class="ledgerly-field"><label>Company Logo</label><input type="file" accept="image/*" id="ledgerlyLogoInput"><div id="ledgerlyLogoPrev" style="margin-top:6px;">${c.logo ? `<img src="${c.logo}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No logo</span>'}</div></div>
+          <div class="ledgerly-field"><label>Company Stamp</label><input type="file" accept="image/*" id="ledgerlyStampInput"><div id="ledgerlyStampPrev" style="margin-top:6px;">${c.stamp ? `<img src="${c.stamp}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No stamp</span>'}</div></div>
+          <div class="ledgerly-field"><label>Authorized Signature</label><input type="file" accept="image/*" id="ledgerlySigInput"><div id="ledgerlySigPrev" style="margin-top:6px;">${c.signature ? `<img src="${c.signature}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No signature</span>'}</div></div>
+        </div>
         <div style="grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:6px;">
           <button type="submit" class="ledgerly-btn primary">Save company profile</button>
         </div>
       </form>
     </section>`;
+    let logo = c.logo || '', stamp = c.stamp || '', signature = c.signature || '';
+    [['ledgerlyLogoInput', 'ledgerlyLogoPrev', 'logo'], ['ledgerlyStampInput', 'ledgerlyStampPrev', 'stamp'], ['ledgerlySigInput', 'ledgerlySigPrev', 'signature']].forEach(([inp, prev, key]) => {
+      const el = document.getElementById(inp);
+      if (!el) return;
+      el.onchange = e => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          if (key === 'logo') logo = r.result;
+          else if (key === 'stamp') stamp = r.result;
+          else signature = r.result;
+          const pEl = document.getElementById(prev);
+          if (pEl) pEl.innerHTML = `<img src="${r.result}" style="max-width:120px;max-height:60px;">`;
+        };
+        r.readAsDataURL(f);
+      };
+    });
     document.getElementById('ledgerlyCompanyForm').onsubmit = e => {
       e.preventDefault();
-      data.company = { ...data.company, ...Object.fromEntries(new FormData(e.target)) };
+      data.company = { ...data.company, ...Object.fromEntries(new FormData(e.target)), logo, stamp, signature };
       save(); render(); alert('Company profile saved.');
     };
   }
