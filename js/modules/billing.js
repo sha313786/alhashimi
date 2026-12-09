@@ -6,7 +6,7 @@
 
 (function () {
   const AED = n => 'AED\u00A0' + Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const iso = d => d.toISOString().slice(0, 10);
+  const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   const seed = {
     projects: [],
@@ -768,7 +768,12 @@
     const title = isTax ? 'TAX INVOICE' : 'PROFORMA RUNNING BILL';
     const docNo = isTax ? c.taxInvoiceNo : c.proformaNo;
     const gross = isTax ? (c.certifiedAmount || c.claimAmount) : c.claimAmount;
-    const received = isTax ? (c.proformaReceived || c.receiptsIncludedAtIssue || p.openingReceived || 0) : (c.proformaReceived || p.openingReceived || 0);
+    const cs = projectClaims(p);
+    const idx = cs.findIndex(x => x.id === c.id);
+    const priorClaims = idx > 0 ? cs.slice(0, idx) : [];
+    const prevBeforeVat = priorClaims.reduce((s, x) => s + (x.taxInvoiceNo ? (x.netBeforeVat || 0) : (x.proformaBeforeVat || 0)), 0);
+    const autoReceived = +((p.openingReceived || 0) + prevBeforeVat).toFixed(2);
+    const received = Math.max(autoReceived, c.proformaReceived || 0, c.receiptsIncludedAtIssue || 0);
     const balance = Math.max(0, gross - received);
     const ret = p.retentionEnabled ? +(gross * ((c.retentionRate ?? p.retentionRate ?? 0) / 100)).toFixed(2) : (c.retention || 0);
     const adv = c.advanceRecovery || 0;
@@ -808,7 +813,22 @@
         table.sum tr.tot{background:#f3f4f6;font-weight:800;font-size:12.5px;}
         .words{border:1px solid #d1d5db;border-radius:6px;padding:9px 12px;margin-top:12px;background:#f9fafb;font-size:12px;}
         .foot{text-align:center;color:#6b7280;font-size:10.5px;margin-top:24px;padding-top:10px;border-top:1px solid #e5e7eb;}
-        @media print{.no-print{display:none;}}
+        @page{size:A4;margin:10mm;}
+        @media print{
+          body{padding:0;font-size:11.5px;}
+          .co-box{padding:10px 14px;margin-bottom:8px;}
+          .doc-title{margin:6px 0 8px;font-size:16px;}
+          .grid2{gap:6px;margin-bottom:6px;}
+          .box{padding:6px 10px;}
+          .proj-box{min-height:48px;}
+          table.main{margin-top:8px;}
+          table.main th,table.main td{padding:6px 8px;}
+          .sum-wrap{margin-top:8px;}
+          table.sum td{padding:4px 8px;}
+          .words{padding:6px 10px;margin-top:8px;}
+          .foot{margin-top:10px;padding-top:6px;}
+          .no-print{display:none;}
+        }
       </style></head><body>
       <div class="co-box" style="display:flex;align-items:center;gap:14px;">
         ${org.logo ? `<img src="${org.logo}" alt="Logo" style="max-width:110px;max-height:58px;object-fit:contain;">` : ''}
@@ -820,7 +840,7 @@
       <div class="doc-title">${title}</div>
       <div class="grid2">
         <div class="box box-row"><span class="lbl">${isTax ? 'Tax invoice no.' : 'Proforma no.'}</span><span class="val">${docNo}</span></div>
-        <div class="box box-row"><span class="lbl">Issue date</span><span class="val">${showDate(c.taxDate || c.date)}</span></div>
+        <div class="box box-row"><span class="lbl">Issue date</span><span class="val">${showDate(isTax ? (c.taxDate || c.date) : c.date)}</span></div>
       </div>
       <div class="grid2">
         <div class="box box-row"><span class="lbl">Running bill no.</span><span class="val">${c.runningBillNo || '—'}</span></div>
