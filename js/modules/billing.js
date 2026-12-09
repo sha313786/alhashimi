@@ -385,6 +385,7 @@
         <div class="ledgerly-field"><label>Bill amount (excl. VAT) AED</label><input name="claimAmount" id="ledgerlyClaimAmt" type="number" step="0.01" required></div>
         <div class="ledgerly-field"><label>Work summary</label><input name="description" value="Electrical installation progress works"></div>
       </div>
+      <div id="ledgerlyProPreview" class="ledgerly-notice" style="margin-top:12px;">Enter progress (%) to preview calculation.</div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
         <button type="submit" class="ledgerly-btn primary">Create proforma</button>
@@ -400,7 +401,18 @@
       if (proj) {
         const prevClaimed = projectClaims(proj).reduce((s, c) => s + (c.claimAmount || 0), 0);
         const workDone = (proj.contractValue || 0) * (pct / 100);
-        amtEl.value = +Math.max(0, workDone - prevClaimed).toFixed(2);
+        const billAmt = +Math.max(0, workDone - prevClaimed).toFixed(2);
+        amtEl.value = billAmt;
+        const prevEl = document.getElementById('ledgerlyProPreview');
+        if (prevEl) {
+          const rec = proj.openingReceived || 0;
+          const bal = Math.max(0, billAmt - rec);
+          const ret = proj.retentionEnabled ? +(bal * ((proj.retentionRate || 0) / 100)).toFixed(2) : 0;
+          const adv = proj.advanceRecoveryRate ? +(bal * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
+          const beforeVat = Math.max(0, bal - ret - adv);
+          const vat = proj.vatEnabled !== false ? +(beforeVat * (((proj.vatRate ?? data.taxRate) || 5) / 100)).toFixed(2) : 0;
+          prevEl.innerHTML = `<b>Calculation preview:</b> Work ${AED(billAmt)} &minus; Received ${AED(rec)} = Balance ${AED(bal)} &minus; Retention ${AED(ret)} = Before VAT ${AED(beforeVat)} + VAT ${AED(vat)} = <b>Total ${AED(beforeVat + vat)}</b>`;
+        }
       }
     };
     const selEl = document.getElementById('ledgerlyClaimProj');
