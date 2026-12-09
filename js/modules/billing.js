@@ -663,13 +663,13 @@
     const title = isTax ? 'TAX INVOICE' : 'PROFORMA RUNNING BILL';
     const docNo = isTax ? c.taxInvoiceNo : c.proformaNo;
     const gross = isTax ? (c.certifiedAmount || c.claimAmount) : c.claimAmount;
-    const received = isTax ? (c.receiptsIncludedAtIssue || 0) : (c.proformaReceived || 0);
+    const received = isTax ? (c.receiptsIncludedAtIssue || p.openingReceived || 0) : (c.proformaReceived || p.openingReceived || 0);
     const balance = Math.max(0, gross - received);
     const ret = c.retention || 0;
     const adv = c.advanceRecovery || 0;
-    const beforeVat = isTax ? (c.netBeforeVat ?? Math.max(0, gross - ret - adv - received)) : Math.max(0, gross - ret - adv - received);
+    const beforeVat = Math.max(0, gross - ret - adv - received);
     const vatRate = p.vatRate ?? data.taxRate ?? 5;
-    const vat = isTax ? (c.vat ?? +(beforeVat * (vatRate / 100)).toFixed(2)) : (p.vatEnabled !== false ? +(beforeVat * (vatRate / 100)).toFixed(2) : 0);
+    const vat = p.vatEnabled !== false ? +(beforeVat * (vatRate / 100)).toFixed(2) : 0;
     const total = +(beforeVat + vat).toFixed(2);
     const fmt = n => Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
