@@ -414,9 +414,10 @@
       const p = data.projects.find(x => x.id === f.get('projectId'));
       const amt = +f.get('claimAmount') || 0;
       const rec = p.openingReceived || 0;
-      const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
-      const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
-      const taxable = Math.max(0, amt - ret - adv - rec);
+      const afterRec = Math.max(0, amt - rec);
+      const ret = p.retentionEnabled ? +(afterRec * (p.retentionRate || 0) / 100).toFixed(2) : 0;
+      const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
+      const taxable = Math.max(0, afterRec - ret - adv);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
       data.progressClaims.push({
         id: 'c_' + Date.now(),
@@ -466,9 +467,10 @@
       const p = data.projects.find(x => x.id === c.projectId) || {};
       const amt = +f.get('claimAmount') || 0;
       const rec = c.proformaReceived ?? (p.openingReceived || 0);
-      const ret = p.retentionEnabled ? +(amt * (p.retentionRate || 0) / 100).toFixed(2) : 0;
-      const adv = p.advanceRecoveryRate ? +(amt * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
-      const taxable = Math.max(0, amt - ret - adv - rec);
+      const afterRec = Math.max(0, amt - rec);
+      const ret = p.retentionEnabled ? +(afterRec * (p.retentionRate || 0) / 100).toFixed(2) : 0;
+      const adv = p.advanceRecoveryRate ? +(afterRec * (p.advanceRecoveryRate || 0) / 100).toFixed(2) : 0;
+      const taxable = Math.max(0, afterRec - ret - adv);
       const vat = p.vatEnabled !== false ? +(taxable * ((p.vatRate ?? data.taxRate) / 100)).toFixed(2) : 0;
 
       c.proformaNo = f.get('proformaNo');
@@ -665,9 +667,9 @@
     const gross = isTax ? (c.certifiedAmount || c.claimAmount) : c.claimAmount;
     const received = isTax ? (c.receiptsIncludedAtIssue || p.openingReceived || 0) : (c.proformaReceived || p.openingReceived || 0);
     const balance = Math.max(0, gross - received);
-    const ret = c.retention || 0;
+    const ret = p.retentionEnabled ? +(balance * ((c.retentionRate ?? p.retentionRate ?? 0) / 100)).toFixed(2) : (c.retention || 0);
     const adv = c.advanceRecovery || 0;
-    const beforeVat = Math.max(0, gross - ret - adv - received);
+    const beforeVat = Math.max(0, balance - ret - adv);
     const vatRate = p.vatRate ?? data.taxRate ?? 5;
     const vat = p.vatEnabled !== false ? +(beforeVat * (vatRate / 100)).toFixed(2) : 0;
     const total = +(beforeVat + vat).toFixed(2);
