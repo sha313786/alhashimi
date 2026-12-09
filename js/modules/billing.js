@@ -384,53 +384,91 @@
       openProjectForm();
       return;
     }
-    const num = data.progressClaims.length + 1;
+    const num = String(data.progressClaims.length + 1).padStart(4, '0');
+    const yr = new Date().getFullYear();
+    const initProj = data.projects.find(x => x.id === projectId) || data.projects[0];
     openModal(
-      'New proforma / progress bill',
-      'Enter the running bill amount and any payment already received.',
+      'Raise proforma running bill',
+      'The current amount for calculation is the bill value less received payment, excluding VAT.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Project</label><select name="projectId" id="ledgerlyClaimProj">${data.projects.map(p => `<option value="${p.id}" ${p.id === projectId ? 'selected' : ''}>${p.name} &mdash; ${p.client}</option>`).join('')}</select></div>
-        <div class="ledgerly-field"><label>Proforma number</label><input name="proformaNo" required value="PF-${String(num).padStart(3, '0')}"></div>
-        <div class="ledgerly-field"><label>Running bill no. (RAB)</label><input name="runningBillNo" value="RAB-${String(num).padStart(2, '0')}"></div>
+        <div class="ledgerly-field"><label>Project / site</label><select name="projectId" id="ledgerlyClaimProj">${data.projects.map(p => `<option value="${p.id}" ${p.id === initProj.id ? 'selected' : ''}>${p.name} &middot; ${p.site || ''} &middot; ${p.client}</option>`).join('')}</select></div>
         <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${iso(new Date())}"></div>
-        <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" id="ledgerlyClaimPct" type="number" step="0.01" required value="10"></div>
-        <div class="ledgerly-field"><label>Bill amount (excl. VAT) AED</label><input name="claimAmount" id="ledgerlyClaimAmt" type="number" step="0.01" required></div>
-        <div class="ledgerly-field"><label>Work summary</label><input name="description" value="Electrical installation progress works"></div>
+        <div class="ledgerly-field"><label>Proforma invoice no.</label><input name="proformaNo" required value="PI-${yr}-${num}"></div>
+        <div class="ledgerly-field"><label>Running bill no.</label><input name="runningBillNo" value="RAB-${yr}-${num}"></div>
+        <div class="ledgerly-field"><label>Project value AED</label><input id="lpProjVal" readonly></div>
+        <div class="ledgerly-field"><label>Work progress this bill (%)</label><input name="progressPercent" id="ledgerlyClaimPct" type="number" step="0.01" required value="10"></div>
+        <div class="ledgerly-field"><label>Running bill amount AED</label><input name="claimAmount" id="ledgerlyClaimAmt" type="number" step="0.01" required></div>
+        <div class="ledgerly-field"><label>Payment received (excl. VAT)</label><input name="proformaReceived" id="lpRec" type="number" step="0.01" value="${projectReceivedToDate(initProj)}"></div>
+        <div class="ledgerly-field"><label>Total payment received to date - excl. VAT</label><input id="lpTotRec" readonly></div>
+        <div class="ledgerly-field"><label>Balance (excl. VAT)</label><input id="lpBal" readonly></div>
+        <div class="ledgerly-field"><label>Retention rate</label><input id="lpRetRate" readonly></div>
+        <div class="ledgerly-field"><label>Retention amount AED</label><input id="lpRetAmt" readonly></div>
+        <div class="ledgerly-field"><label>Advance recovery</label><input id="lpAdv" readonly></div>
+        <div class="ledgerly-field"><label>VAT rate (%)</label><input name="vatRate" id="lpVatRate" type="number" step="0.01" value="${initProj.vatRate ?? data.taxRate ?? 5}"></div>
+        <div class="ledgerly-field"><label>VAT applies</label><select name="vatEnabled" id="lpVatOn"><option value="inherit">Use project rule</option><option value="true">Yes</option><option value="false">No</option></select></div>
+        <div class="ledgerly-field" style="grid-column:1/-1;"><label>Description</label><input name="description" value="Construction progress work this period"></div>
       </div>
       <div id="ledgerlyProPreview" class="ledgerly-notice" style="margin-top:12px;">Enter progress (%) to preview calculation.</div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
-        <button type="submit" class="ledgerly-btn primary">Create proforma</button>
+        <button type="submit" class="ledgerly-btn primary">Save proforma</button>
       </div>`
     );
-    const syncClaimAmt = () => {
+    const syncClaimAmt = (fromPct = true) => {
       const sel = document.getElementById('ledgerlyClaimProj');
       const pctEl = document.getElementById('ledgerlyClaimPct');
       const amtEl = document.getElementById('ledgerlyClaimAmt');
+      const recEl = document.getElementById('lpRec');
       if (!sel || !pctEl || !amtEl) return;
       const proj = data.projects.find(x => x.id === sel.value);
+      if (!proj) return;
       const pct = parseFloat(pctEl.value) || 0;
-      if (proj) {
-        const workDone = (proj.contractValue || 0) * (pct / 100);
-        const billAmt = +workDone.toFixed(2);
-        amtEl.value = billAmt;
-        const prevEl = document.getElementById('ledgerlyProPreview');
-        if (prevEl) {
-          const rec = projectReceivedToDate(proj);
-          const bal = Math.max(0, billAmt - rec);
-          const ret = proj.retentionEnabled ? +(billAmt * ((proj.retentionRate || 0) / 100)).toFixed(2) : 0;
-          const adv = proj.advanceRecoveryRate ? +(bal * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
-          const beforeVat = Math.max(0, bal - ret - adv);
-          const vat = proj.vatEnabled !== false ? +(beforeVat * (((proj.vatRate ?? data.taxRate) || 5) / 100)).toFixed(2) : 0;
-          prevEl.innerHTML = `<b>Calculation preview:</b> Work ${AED(billAmt)} &minus; Received ${AED(rec)} = Balance ${AED(bal)} &minus; Retention ${AED(ret)} = Before VAT ${AED(beforeVat)} + VAT ${AED(vat)} = <b>Total ${AED(beforeVat + vat)}</b>`;
-        }
+      if (fromPct) {
+        amtEl.value = +((proj.contractValue || 0) * (pct / 100)).toFixed(2);
+      }
+      const billAmt = parseFloat(amtEl.value) || 0;
+      const rec = parseFloat(recEl?.value) || 0;
+      const bal = Math.max(0, billAmt - rec);
+      const rr = proj.retentionEnabled ? (proj.retentionRate || 0) : 0;
+      const ret = +(billAmt * (rr / 100)).toFixed(2);
+      const adv = proj.advanceRecoveryRate ? +(bal * ((proj.advanceRecoveryRate || 0) / 100)).toFixed(2) : 0;
+      const vatOnEl = document.getElementById('lpVatOn');
+      const vatOn = vatOnEl?.value === 'true' || (vatOnEl?.value === 'inherit' && proj.vatEnabled !== false);
+      const vr = parseFloat(document.getElementById('lpVatRate')?.value) || 0;
+      const beforeVat = Math.max(0, bal - ret - adv);
+      const vat = vatOn ? +(beforeVat * (vr / 100)).toFixed(2) : 0;
+
+      const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+      setV('lpProjVal', AED(proj.contractValue));
+      setV('lpTotRec', AED(rec));
+      setV('lpBal', AED(bal));
+      setV('lpRetRate', rr + '%');
+      setV('lpRetAmt', AED(ret));
+      setV('lpAdv', adv ? AED(adv) : 'Not applicable');
+
+      const prevEl = document.getElementById('ledgerlyProPreview');
+      if (prevEl) {
+        prevEl.innerHTML = `Project value ${AED(proj.contractValue)} &times; ${pct}% = running bill ${AED(billAmt)}. Payment received ${AED(rec)} (excl. VAT) &rarr; current balance ${AED(bal)}.<br>Retention ${AED(ret)} &middot; Advance recovery ${adv ? AED(adv) : 'not applicable'}<br>Amount before VAT ${AED(beforeVat)} + VAT ${AED(vat)} = <b>${AED(beforeVat + vat)}</b>`;
       }
     };
     const selEl = document.getElementById('ledgerlyClaimProj');
+    if (selEl) selEl.addEventListener('change', () => {
+      const proj = data.projects.find(x => x.id === selEl.value);
+      if (proj) {
+        const recEl = document.getElementById('lpRec');
+        const vrEl = document.getElementById('lpVatRate');
+        if (recEl) recEl.value = projectReceivedToDate(proj);
+        if (vrEl) vrEl.value = proj.vatRate ?? data.taxRate ?? 5;
+      }
+      syncClaimAmt(true);
+    });
     const pctInput = document.getElementById('ledgerlyClaimPct');
-    if (selEl) selEl.addEventListener('change', syncClaimAmt);
-    if (pctInput) pctInput.addEventListener('input', syncClaimAmt);
-    syncClaimAmt();
+    if (pctInput) pctInput.addEventListener('input', () => syncClaimAmt(true));
+    ['ledgerlyClaimAmt', 'lpRec', 'lpVatRate', 'lpVatOn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => syncClaimAmt(false));
+    });
+    syncClaimAmt(true);
     document.getElementById('ledgerlyMform').onsubmit = e => {
       e.preventDefault();
       const f = new FormData(e.target);
