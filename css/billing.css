@@ -20,12 +20,20 @@
 dialog.admin-modal.admin-modal-fullscreen {
   width: 98vw !important;
   max-width: 98vw !important;
-  height: 95vh !important;
-  max-height: 95vh !important;
+  height: 96vh !important;
+  max-height: 96vh !important;
+  margin: auto !important;
+}
+
+dialog.admin-modal.admin-modal-fullscreen .admin-modal-content,
+dialog.admin-modal.admin-modal-fullscreen .admin-modal-body {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
 }
 
 dialog.admin-modal.admin-modal-fullscreen .ledgerly-root {
-  min-height: calc(95vh - 180px);
+  min-height: calc(96vh - 190px);
 }
 
 .ledgerly-root .num {
