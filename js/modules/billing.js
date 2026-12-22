@@ -7,6 +7,9 @@
 (function () {
   const AED = n => 'AED\u00A0' + Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+  const safeImg = u => (typeof u === 'string' && /^(data:image\/(png|jpeg|jpg|gif|webp);base64,[a-zA-Z0-9+/=]+|https:\/\/[^"'<>\s]+)$/.test(u.trim())) ? u.trim() : '';
+  const safeId = id => String(id ?? '').replace(/[^a-zA-Z0-9_-]/g, '');
 
   const seed = {
     projects: [],
@@ -56,21 +59,29 @@
   }
 
   let rtdb = null;
-  function getRtdb() {
-    if (rtdb) return rtdb;
+  let auth = null;
+  function getFirebaseServices() {
     try {
       if (typeof firebase !== 'undefined') {
         if (!firebase.apps.length && typeof window !== 'undefined' && window.FIREBASE_CONFIG) {
           firebase.initializeApp(window.FIREBASE_CONFIG);
         }
-        if (firebase.apps.length && typeof firebase.database === 'function') {
-          rtdb = firebase.database();
+        if (firebase.apps.length) {
+          if (!rtdb && typeof firebase.database === 'function') {
+            rtdb = firebase.database();
+          }
+          if (!auth && typeof firebase.auth === 'function') {
+            auth = firebase.auth();
+          }
         }
       }
     } catch (e) {
-      console.warn('Billing RTDB init notice:', e);
+      console.warn('Billing Firebase init notice:', e);
     }
-    return rtdb;
+    return { rtdb, auth };
+  }
+  function getRtdb() {
+    return getFirebaseServices().rtdb;
   }
 
   function setSyncStatus(text, color) {
@@ -87,8 +98,8 @@
     } catch (e) {
       console.warn('Could not save billing data:', e);
     }
-    const dbRef = getRtdb();
-    if (dbRef) {
+    const { rtdb: dbRef, auth: authRef } = getFirebaseServices();
+    if (dbRef && authRef && authRef.currentUser) {
       setSyncStatus('● Syncing...', '#fde047');
       const cleanPayload = JSON.parse(JSON.stringify({
         ...data,
@@ -100,6 +111,8 @@
           console.warn('Cloud billing sync warning:', err);
           setSyncStatus('⚠ Sync Error: ' + (err.code || err.message || 'unknown'), '#f87171');
         });
+    } else if (dbRef) {
+      setSyncStatus('○ Sign in for Cloud Sync', '#94a3b8');
     } else {
       setSyncStatus('○ Local Only', '#94a3b8');
     }
@@ -108,32 +121,32 @@
   let page = 'Overview';
 
   function badge(s) {
-    const cls = String(s || '').toLowerCase().replace(/\s+/g, '-');
-    return `<span class="ledgerly-badge ${cls}">${s}</span>`;
+    const cls = String(s || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+    return `<span class="ledgerly-badge ${esc(cls)}">${esc(s)}</span>`;
   }
 
   function table(headers, rows) {
-    return `<div class="ledgerly-tablewrap"><table class="ledgerly-table"><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${headers.length}" class="empty">Nothing here yet</td></tr>`}</tbody></table></div>`;
+    return `<div class="ledgerly-tablewrap"><table class="ledgerly-table"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${headers.length}" class="empty">Nothing here yet</td></tr>`}</tbody></table></div>`;
   }
 
   function heading(title, sub, button = '', callback = '') {
     const orgName = (data.company?.name || 'AL HASHIMI ELECTRICAL INSTALLATION WORKS LLC').toUpperCase();
     return `<div class="ledgerly-heading">
       <div>
-        <div class="ledgerly-eyebrow">${orgName} &middot; AED</div>
-        <h1>${title}</h1>
-        <div class="ledgerly-sub">${sub}</div>
+        <div class="ledgerly-eyebrow">${esc(orgName)} &middot; AED</div>
+        <h1>${esc(title)}</h1>
+        <div class="ledgerly-sub">${esc(sub)}</div>
       </div>
-      <div>${button ? `<button type="button" class="ledgerly-btn primary" onclick="${callback}">+ ${button}</button>` : ''}</div>
+      <div>${button ? `<button type="button" class="ledgerly-btn primary" onclick="${callback}">+ ${esc(button)}</button>` : ''}</div>
     </div>`;
   }
 
   function showDate(value) {
     if (!value) return '—';
     const parts = String(value).slice(0, 10).split('-');
-    if (parts.length !== 3) return value;
+    if (parts.length !== 3) return esc(value);
     const [y, m, d] = parts;
-    return data.company?.dateFormat === 'MM/DD/YYYY' ? `${m}/${d}/${y}` : data.company?.dateFormat === 'YYYY-MM-DD' ? `${y}-${m}-${d}` : `${d}/${m}/${y}`;
+    return esc(data.company?.dateFormat === 'MM/DD/YYYY' ? `${m}/${d}/${y}` : data.company?.dateFormat === 'YYYY-MM-DD' ? `${y}-${m}-${d}` : `${d}/${m}/${y}`);
   }
 
   const cashReceived = c => data.receipts.filter(r => r.claimId === c.id).reduce((s, r) => s + r.amount, 0);
@@ -207,7 +220,7 @@
         const alloc = data.purchases.flatMap(b => b.allocations.filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
         const cost = alloc.reduce((n, x) => n + x.a.net, 0);
         const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
-        return `<tr><td><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${p.id}')">${p.name}</button><div class="ledgerly-smallmuted">${p.site || ''}</div></td><td class="num">${AED(p.contractValue)}</td><td>${cs.length}</td><td class="num">${AED(payment + left)}</td><td class="num">${AED(Math.max(0, inv - post - left))}</td><td>${new Set(alloc.map(x => x.b.id)).size}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td></tr>`;
+        return `<tr><td><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">${esc(p.name)}</button><div class="ledgerly-smallmuted">${esc(p.site || '')}</div></td><td class="num">${AED(p.contractValue)}</td><td>${cs.length}</td><td class="num">${AED(payment + left)}</td><td class="num">${AED(Math.max(0, inv - post - left))}</td><td>${new Set(alloc.map(x => x.b.id)).size}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td></tr>`;
       }).join(''))}
     </section>`;
   }
@@ -224,7 +237,7 @@
         const alloc = data.purchases.flatMap(b => b.allocations.filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
         const cost = alloc.reduce((n, x) => n + x.a.net, 0);
         const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
-        return `<tr><td><b>${p.name}</b><div class="ledgerly-smallmuted">${p.site || ''}</div></td><td>${p.client}</td><td class="num">${AED(p.contractValue)}</td><td class="num">${AED(p.advanceReceived || 0)}</td><td>${p.advanceRecoveryRate ? `${p.advanceRecoveryRate}%` : 'N/A'}</td><td>${p.retentionEnabled ? `${p.retentionRate || 0}%` : 'N/A'}</td><td>${cs.length}</td><td class="num">${AED(payments + left)}</td><td class="num">${AED(Math.max(0, invoiced - later - left))}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td><td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProject('${p.id}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProject('${p.id}')">Delete</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${p.id}')">Review &rarr;</button></span></td></tr>`;
+        return `<tr><td><b>${esc(p.name)}</b><div class="ledgerly-smallmuted">${esc(p.site || '')}</div></td><td>${esc(p.client)}</td><td class="num">${AED(p.contractValue)}</td><td class="num">${AED(p.advanceReceived || 0)}</td><td>${p.advanceRecoveryRate ? `${esc(p.advanceRecoveryRate)}%` : 'N/A'}</td><td>${p.retentionEnabled ? `${esc(p.retentionRate || 0)}%` : 'N/A'}</td><td>${cs.length}</td><td class="num">${AED(payments + left)}</td><td class="num">${AED(Math.max(0, invoiced - later - left))}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td><td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProject('${safeId(p.id)}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProject('${safeId(p.id)}')">Delete</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">Review &rarr;</button></span></td></tr>`;
       }).join(''))}
     </section>
     <div class="ledgerly-notice">Use <b>Edit</b> to change the advance amount or recovery percentage, and to switch retention or VAT rules on or off.</div>`;
@@ -245,7 +258,7 @@
     const cost = alloc.reduce((n, x) => n + x.line.net, 0);
     const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
 
-    document.getElementById('ledgerlyContent').innerHTML = `${heading(p.name + ' — Project review', `${p.client} &middot; ${p.clientType}`, 'New proforma', `LedgerlyApp.newProgressClaim('${p.id}')`)}
+    document.getElementById('ledgerlyContent').innerHTML = `${heading(p.name + ' — Project review', `${p.client} · ${p.clientType}`, 'New proforma', `LedgerlyApp.newProgressClaim('${safeId(p.id)}')`)}
     <div class="ledgerly-stats">
       <div class="ledgerly-card"><div class="ledgerly-stathead">Project value</div><div class="value">${AED(p.contractValue)}</div><div class="trend">${cs.reduce((n, c) => n + c.progressPercent, 0)}% progress</div></div>
       <div class="ledgerly-card"><div class="ledgerly-stathead">Received &middot; excl. VAT</div><div class="value">${AED(received)}</div><div class="trend">${linked.length} bill receipts</div></div>
@@ -255,16 +268,16 @@
       <div class="ledgerly-card"><div class="ledgerly-stathead">Profit estimate</div><div class="value">${AED(income - cost)}</div><div class="trend">Certified less cost</div></div>
     </div>
     <section class="ledgerly-card ledgerly-panel">
-      <div class="ledgerly-panelhead"><h3>Progress bills</h3><button type="button" class="ledgerly-btn" onclick="LedgerlyApp.editProject('${p.id}')">Edit project</button></div>
-      ${table(['Proforma / RAB', 'Issue date', 'Progress', 'Bill amount', 'Received', 'Balance', 'Retention', 'Tax inv no.', 'VAT', 'Total', 'Stage'], cs.map(c => `<tr><td>${c.proformaNo}<div class="ledgerly-smallmuted">${c.runningBillNo || ''}</div></td><td>${showDate(c.taxDate || c.date)}</td><td>${c.progressPercent}%</td><td class="num">${AED(c.taxInvoiceNo ? c.certifiedAmount : c.claimAmount)}</td><td class="num">${AED(c.taxInvoiceNo ? c.receiptsIncludedAtIssue || 0 : c.proformaReceived || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? dueAmount(c) : Math.max(0, (c.claimAmount || 0) - (c.proformaReceived || 0)))}</td><td>${c.retentionRate || 0}% &middot; ${AED(c.retention || 0)}</td><td>${c.taxInvoiceNo || '—'}</td><td class="num">${AED(c.taxInvoiceNo ? c.vat || 0 : c.proformaVat || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? c.netPayable : c.proformaTotal || 0)}</td><td>${badge(c.status)}</td></tr>`).join(''))}
+      <div class="ledgerly-panelhead"><h3>Progress bills</h3><button type="button" class="ledgerly-btn" onclick="LedgerlyApp.editProject('${safeId(p.id)}')">Edit project</button></div>
+      ${table(['Proforma / RAB', 'Issue date', 'Progress', 'Bill amount', 'Received', 'Balance', 'Retention', 'Tax inv no.', 'VAT', 'Total', 'Stage'], cs.map(c => `<tr><td>${esc(c.proformaNo)}<div class="ledgerly-smallmuted">${esc(c.runningBillNo || '')}</div></td><td>${showDate(c.taxDate || c.date)}</td><td>${esc(c.progressPercent)}%</td><td class="num">${AED(c.taxInvoiceNo ? c.certifiedAmount : c.claimAmount)}</td><td class="num">${AED(c.taxInvoiceNo ? c.receiptsIncludedAtIssue || 0 : c.proformaReceived || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? dueAmount(c) : Math.max(0, (c.claimAmount || 0) - (c.proformaReceived || 0)))}</td><td>${esc(c.retentionRate || 0)}% &middot; ${AED(c.retention || 0)}</td><td>${esc(c.taxInvoiceNo || '—')}</td><td class="num">${AED(c.taxInvoiceNo ? c.vat || 0 : c.proformaVat || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? c.netPayable : c.proformaTotal || 0)}</td><td>${badge(c.status)}</td></tr>`).join(''))}
     </section>
     <section class="ledgerly-card ledgerly-panel" style="margin-top:14px">
       <div class="ledgerly-panelhead"><h3>Payment receipts by bill</h3><span class="ledgerly-smallmuted">Excluding VAT</span></div>
-      ${table(['Date', 'Proforma / tax invoice', 'Reference', 'Amount'], [...linked.map(r => { const c = cs.find(x => x.id === r.claimId); return `<tr><td>${showDate(r.date)}</td><td>${c?.proformaNo || ''} &middot; ${c?.taxInvoiceNo || c?.runningBillNo || ''}</td><td>${r.reference || '—'}</td><td class="num">${AED(r.amount)}</td></tr>`; }), ...(unallocated ? [`<tr><td>Opening balance</td><td>Not assigned to bill</td><td>Before Ledgerly</td><td class="num">${AED(unallocated)}</td></tr>`] : [])].join(''))}
+      ${table(['Date', 'Proforma / tax invoice', 'Reference', 'Amount'], [...linked.map(r => { const c = cs.find(x => x.id === r.claimId); return `<tr><td>${showDate(r.date)}</td><td>${esc(c?.proformaNo || '')} &middot; ${esc(c?.taxInvoiceNo || c?.runningBillNo || '')}</td><td>${esc(r.reference || '—')}</td><td class="num">${AED(r.amount)}</td></tr>`; }), ...(unallocated ? [`<tr><td>Opening balance</td><td>Not assigned to bill</td><td>Before Ledgerly</td><td class="num">${AED(unallocated)}</td></tr>`] : [])].join(''))}
     </section>
     <section class="ledgerly-card ledgerly-panel" style="margin-top:14px">
       <div class="ledgerly-panelhead"><h3>Purchase bills allocated to this project</h3><span class="ledgerly-smallmuted">${new Set(alloc.map(x => x.bill.id)).size} bills &middot; ${AED(cost)} before VAT</span></div>
-      ${table(['Supplier bill no.', 'Shop / supplier', 'Date', 'Category', 'Description', 'Allocated net', 'VAT', 'Total'], alloc.map(x => `<tr><td>${x.bill.invoiceNo}</td><td>${x.bill.vendor}</td><td>${showDate(x.bill.date)}</td><td>${x.line.category}</td><td>${x.line.description || '—'}</td><td class="num">${AED(x.line.net)}</td><td class="num">${AED(x.line.vat)}</td><td class="num">${AED(x.line.net + x.line.vat)}</td></tr>`).join(''))}
+      ${table(['Supplier bill no.', 'Shop / supplier', 'Date', 'Category', 'Description', 'Allocated net', 'VAT', 'Total'], alloc.map(x => `<tr><td>${esc(x.bill.invoiceNo)}</td><td>${esc(x.bill.vendor)}</td><td>${showDate(x.bill.date)}</td><td>${esc(x.line.category)}</td><td>${esc(x.line.description || '—')}</td><td class="num">${AED(x.line.net)}</td><td class="num">${AED(x.line.vat)}</td><td class="num">${AED(x.line.net + x.line.vat)}</td></tr>`).join(''))}
     </section>`;
   }
 
@@ -279,25 +292,25 @@
       const total = c.taxInvoiceNo ? c.netPayable : c.proformaTotal;
       const next = c.status === 'Proforma submitted' ? 'Client review' : c.status === 'Certified' ? 'Issue tax invoice' : c.taxInvoiceNo && dueAmount(c) > 0 ? 'Record receipt' : 'View';
       return `<tr>
-        <td><b>${c.proformaNo}</b><div class="ledgerly-smallmuted">${c.runningBillNo || '—'}</div></td>
-        <td>${p.name || ''} &middot; ${p.site || ''}</td>
+        <td><b>${esc(c.proformaNo)}</b><div class="ledgerly-smallmuted">${esc(c.runningBillNo || '—')}</div></td>
+        <td>${esc(p.name || '')} &middot; ${esc(p.site || '')}</td>
         <td>${showDate(c.taxDate || c.date)}</td>
         <td class="num">${AED(p.contractValue)}</td>
-        <td>${c.progressPercent}%</td>
+        <td>${esc(c.progressPercent)}%</td>
         <td class="num">${AED(gross)}</td>
         <td class="num">${AED(received)}</td>
         <td class="num">${AED(balance)}</td>
         <td class="num">${AED(ret)}</td>
-        <td>${c.taxInvoiceNo || '—'}</td>
+        <td>${esc(c.taxInvoiceNo || '—')}</td>
         <td class="num">${AED(vat)}</td>
         <td class="num"><b>${AED(total || 0)}</b></td>
         <td>${badge(c.status)}</td>
         <td><span class="ledgerly-actgroup">
-          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProgressClaim('${c.id}')">Edit</button>
-          <button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProgressClaim('${c.id}')">Delete</button>
-          ${c.taxInvoiceNo ? `<button type="button" class="ledgerly-link" onclick="LedgerlyApp.creditDebitNote('${c.id}')">CN / DN</button>` : ''}
-          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.printClaim('${c.id}')">Print</button>
-          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.claimAction('${c.id}')">${next}</button>
+          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProgressClaim('${safeId(c.id)}')">Edit</button>
+          <button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProgressClaim('${safeId(c.id)}')">Delete</button>
+          ${c.taxInvoiceNo ? `<button type="button" class="ledgerly-link" onclick="LedgerlyApp.creditDebitNote('${safeId(c.id)}')">CN / DN</button>` : ''}
+          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.printClaim('${safeId(c.id)}')">Print</button>
+          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.claimAction('${safeId(c.id)}')">${esc(next)}</button>
         </span></td>
       </tr>`;
     }).join('');
@@ -313,21 +326,21 @@
       existing ? 'Edit project profile' : 'New project',
       'Enter the client contact and project terms used on running bills.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Project name</label><input name="name" required value="${p.name || ''}"></div>
-        <div class="ledgerly-field"><label>Client / contracting company</label><input name="client" required value="${p.client || ''}"></div>
-        <div class="ledgerly-field"><label>Client contact name</label><input name="clientContact" value="${p.clientContact || ''}"></div>
+        <div class="ledgerly-field"><label>Project name</label><input name="name" required value="${esc(p.name || '')}"></div>
+        <div class="ledgerly-field"><label>Client / contracting company</label><input name="client" required value="${esc(p.client || '')}"></div>
+        <div class="ledgerly-field"><label>Client contact name</label><input name="clientContact" value="${esc(p.clientContact || '')}"></div>
         <div class="ledgerly-field"><label>Work awarded by</label><select name="clientType"><option ${p.clientType === 'Main contractor' ? 'selected' : ''}>Main contractor</option><option ${p.clientType === 'Owner direct' ? 'selected' : ''}>Owner direct</option></select></div>
-        <div class="ledgerly-field"><label>Site / location</label><input name="site" value="${p.site || ''}"></div>
-        <div class="ledgerly-field"><label>Project value AED</label><input name="contractValue" type="number" step="0.01" value="${p.contractValue || 0}"></div>
-        <div class="ledgerly-field"><label>Previously received (excl. VAT)</label><input name="openingReceived" type="number" step="0.01" value="${p.openingReceived || 0}"></div>
-        <div class="ledgerly-field"><label>Client billing address</label><input name="clientAddress" value="${p.clientAddress || ''}"></div>
-        <div class="ledgerly-field"><label>Client TRN</label><input name="clientTrn" value="${p.clientTrn || ''}"></div>
+        <div class="ledgerly-field"><label>Site / location</label><input name="site" value="${esc(p.site || '')}"></div>
+        <div class="ledgerly-field"><label>Project value AED</label><input name="contractValue" type="number" step="0.01" value="${esc(p.contractValue || 0)}"></div>
+        <div class="ledgerly-field"><label>Previously received (excl. VAT)</label><input name="openingReceived" type="number" step="0.01" value="${esc(p.openingReceived || 0)}"></div>
+        <div class="ledgerly-field"><label>Client billing address</label><input name="clientAddress" value="${esc(p.clientAddress || '')}"></div>
+        <div class="ledgerly-field"><label>Client TRN</label><input name="clientTrn" value="${esc(p.clientTrn || '')}"></div>
         <div class="ledgerly-field"><label>Retention applicable?</label><select name="retentionEnabled"><option value="true" ${p.retentionEnabled ? 'selected' : ''}>Yes</option><option value="false" ${!p.retentionEnabled ? 'selected' : ''}>No</option></select></div>
-        <div class="ledgerly-field"><label>Retention rate (%)</label><input name="retentionRate" type="number" step="0.01" value="${p.retentionRate ?? 10}"></div>
-        <div class="ledgerly-field"><label>Advance received AED</label><input name="advanceReceived" type="number" step="0.01" value="${p.advanceReceived || 0}"></div>
-        <div class="ledgerly-field"><label>Advance recovery rate (%) &middot; 0 = N/A</label><input name="advanceRecoveryRate" type="number" step="0.01" value="${p.advanceRecoveryRate || 0}"></div>
+        <div class="ledgerly-field"><label>Retention rate (%)</label><input name="retentionRate" type="number" step="0.01" value="${esc(p.retentionRate ?? 10)}"></div>
+        <div class="ledgerly-field"><label>Advance received AED</label><input name="advanceReceived" type="number" step="0.01" value="${esc(p.advanceReceived || 0)}"></div>
+        <div class="ledgerly-field"><label>Advance recovery rate (%) &middot; 0 = N/A</label><input name="advanceRecoveryRate" type="number" step="0.01" value="${esc(p.advanceRecoveryRate || 0)}"></div>
         <div class="ledgerly-field"><label>VAT applicable?</label><select name="vatEnabled"><option value="true" ${p.vatEnabled !== false ? 'selected' : ''}>Yes</option><option value="false" ${p.vatEnabled === false ? 'selected' : ''}>No</option></select></div>
-        <div class="ledgerly-field"><label>VAT rate (%)</label><input name="vatRate" type="number" step="0.01" value="${p.vatRate ?? 5}"></div>
+        <div class="ledgerly-field"><label>VAT rate (%)</label><input name="vatRate" type="number" step="0.01" value="${esc(p.vatRate ?? 5)}"></div>
       </div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
@@ -391,7 +404,7 @@
       'Raise proforma running bill',
       'The current amount for calculation is the bill value less received payment, excluding VAT.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Project / site</label><select name="projectId" id="ledgerlyClaimProj">${data.projects.map(p => `<option value="${p.id}" ${p.id === initProj.id ? 'selected' : ''}>${p.name} &middot; ${p.site || ''} &middot; ${p.client}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Project / site</label><select name="projectId" id="ledgerlyClaimProj">${data.projects.map(p => `<option value="${safeId(p.id)}" ${p.id === initProj.id ? 'selected' : ''}>${esc(p.name)} &middot; ${esc(p.site || '')} &middot; ${esc(p.client)}</option>`).join('')}</select></div>
         <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${iso(new Date())}"></div>
         <div class="ledgerly-field"><label>Proforma invoice no.</label><input name="proformaNo" required value="PI-${yr}-${num}"></div>
         <div class="ledgerly-field"><label>Running bill no.</label><input name="runningBillNo" value="RAB-${yr}-${num}"></div>
@@ -510,13 +523,13 @@
       isTax ? 'Edit tax invoice / progress bill' : 'Edit progress bill',
       'Update bill details or certified amounts.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Proforma no.</label><input name="proformaNo" required value="${c.proformaNo || ''}"></div>
-        <div class="ledgerly-field"><label>Running bill no.</label><input name="runningBillNo" value="${c.runningBillNo || ''}"></div>
-        ${isTax ? `<div class="ledgerly-field"><label>Tax invoice no.</label><input name="taxInvoiceNo" required value="${c.taxInvoiceNo || ''}"></div>` : ''}
-        <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${(isTax ? c.taxDate : c.date) || iso(new Date())}"></div>
-        <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" type="number" step="0.01" value="${c.progressPercent || 0}"></div>
-        <div class="ledgerly-field"><label>${isTax ? 'Certified amount (excl. VAT)' : 'Bill amount (excl. VAT)'}</label><input name="claimAmount" type="number" step="0.01" value="${isTax ? (c.certifiedAmount || c.claimAmount || 0) : (c.claimAmount || 0)}"></div>
-        <div class="ledgerly-field"><label>Work summary</label><input name="description" value="${c.description || ''}"></div>
+        <div class="ledgerly-field"><label>Proforma no.</label><input name="proformaNo" required value="${esc(c.proformaNo || '')}"></div>
+        <div class="ledgerly-field"><label>Running bill no.</label><input name="runningBillNo" value="${esc(c.runningBillNo || '')}"></div>
+        ${isTax ? `<div class="ledgerly-field"><label>Tax invoice no.</label><input name="taxInvoiceNo" required value="${esc(c.taxInvoiceNo || '')}"></div>` : ''}
+        <div class="ledgerly-field"><label>Issue date</label><input name="date" type="date" value="${esc((isTax ? c.taxDate : c.date) || iso(new Date()))}"></div>
+        <div class="ledgerly-field"><label>Progress (%)</label><input name="progressPercent" type="number" step="0.01" value="${esc(c.progressPercent || 0)}"></div>
+        <div class="ledgerly-field"><label>${isTax ? 'Certified amount (excl. VAT)' : 'Bill amount (excl. VAT)'}</label><input name="claimAmount" type="number" step="0.01" value="${esc(isTax ? (c.certifiedAmount || c.claimAmount || 0) : (c.claimAmount || 0))}"></div>
+        <div class="ledgerly-field"><label>Work summary</label><input name="description" value="${esc(c.description || '')}"></div>
       </div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
@@ -647,7 +660,7 @@
         'Issue tax invoice',
         'Retention and optional advance recovery apply to the current balance excluding VAT.',
         `<div class="ledgerly-formgrid">
-          <div class="ledgerly-field"><label>Tax invoice number</label><input name="taxInvoiceNo" required value="${invNo}"></div>
+          <div class="ledgerly-field"><label>Tax invoice number</label><input name="taxInvoiceNo" required value="${esc(invNo)}"></div>
           <div class="ledgerly-field"><label>Issue date</label><input name="taxDate" type="date" value="${iso(new Date())}"></div>
           <div class="ledgerly-field"><label>Supply date if different</label><input name="supplyDate" type="date"></div>
           <div class="ledgerly-field"><label>Certified work amount AED</label><input readonly value="${AED(cert)}"></div>
@@ -787,7 +800,7 @@
 
     const w = window.open('', '_blank', 'width=900,height=950');
     if (!w) { alert('Please allow pop-ups to print the invoice.'); return; }
-    w.document.write(`<!doctype html><html><head><title>${title} - ${docNo}</title>
+    w.document.write(`<!doctype html><html><head><title>${esc(title)} - ${esc(docNo)}</title>
       <style>
         *{box-sizing:border-box;}
         body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:28px 34px;max-width:820px;margin:0 auto;font-size:12.5px;}
@@ -831,28 +844,28 @@
         }
       </style></head><body>
       <div class="co-box" style="display:flex;align-items:center;gap:14px;">
-        ${org.logo ? `<img src="${org.logo}" alt="Logo" style="max-width:110px;max-height:58px;object-fit:contain;">` : ''}
+        ${safeImg(org.logo) ? `<img src="${safeImg(org.logo)}" alt="Logo" style="max-width:110px;max-height:58px;object-fit:contain;">` : ''}
         <div>
-          <div class="co-name">${org.name}</div>
-          <div class="co-meta">${org.email || 'info@alhashimillc.com'}${org.address ? ' &middot; ' + org.address : ''}${org.phone ? ' &middot; ' + org.phone : ''}<br><b>TRN:</b> ${org.trn || '—'}</div>
+          <div class="co-name">${esc(org.name)}</div>
+          <div class="co-meta">${esc(org.email || 'info@alhashimillc.com')}${org.address ? ' &middot; ' + esc(org.address) : ''}${org.phone ? ' &middot; ' + esc(org.phone) : ''}<br><b>TRN:</b> ${esc(org.trn || '—')}</div>
         </div>
       </div>
-      <div class="doc-title">${title}</div>
+      <div class="doc-title">${esc(title)}</div>
       <div class="grid2">
-        <div class="box box-row"><span class="lbl">${isTax ? 'Tax invoice no.' : 'Proforma no.'}</span><span class="val">${docNo}</span></div>
+        <div class="box box-row"><span class="lbl">${isTax ? 'Tax invoice no.' : 'Proforma no.'}</span><span class="val">${esc(docNo)}</span></div>
         <div class="box box-row"><span class="lbl">Issue date</span><span class="val">${showDate(isTax ? (c.taxDate || c.date) : c.date)}</span></div>
       </div>
       <div class="grid2">
-        <div class="box box-row"><span class="lbl">Running bill no.</span><span class="val">${c.runningBillNo || '—'}</span></div>
+        <div class="box box-row"><span class="lbl">Running bill no.</span><span class="val">${esc(c.runningBillNo || '—')}</span></div>
         <div class="box box-row"><span class="lbl">Project value</span><span class="val">AED ${fmt(p.contractValue)}</span></div>
       </div>
       <div class="grid2">
-        <div class="box"><span class="lbl">Bill to / Contact name:</span> <span class="val">${p.client || '—'}</span><div class="co-meta">${p.clientAddress || ''}</div></div>
-        <div class="box"><span class="lbl">Recipient TRN:</span><br><span class="val">${p.clientTrn || '—'}</span></div>
+        <div class="box"><span class="lbl">Bill to / Contact name:</span> <span class="val">${esc(p.client || '—')}</span><div class="co-meta">${esc(p.clientAddress || '')}</div></div>
+        <div class="box"><span class="lbl">Recipient TRN:</span><br><span class="val">${esc(p.clientTrn || '—')}</span></div>
       </div>
       <div class="grid2">
-        <div class="box proj-box"><span class="lbl">Project</span><span class="val" style="margin-top:4px;">${p.name || '—'}</span></div>
-        <div class="box proj-box"><span class="lbl">Site</span><span class="val" style="margin-top:4px;">${p.site || '—'}</span></div>
+        <div class="box proj-box"><span class="lbl">Project</span><span class="val" style="margin-top:4px;">${esc(p.name || '—')}</span></div>
+        <div class="box proj-box"><span class="lbl">Site</span><span class="val" style="margin-top:4px;">${esc(p.site || '—')}</span></div>
       </div>
       <table class="main">
         <thead>
@@ -868,8 +881,8 @@
         <tbody>
           <tr>
             <td class="ctr">1</td>
-            <td>${c.description || 'Construction progress work'}</td>
-            <td class="ctr">${c.progressPercent}%</td>
+            <td>${esc(c.description || 'Construction progress work')}</td>
+            <td class="ctr">${esc(c.progressPercent)}%</td>
             <td class="num">${fmt(gross)}</td>
             <td class="num">${fmt(received)}</td>
             <td class="num">${fmt(balance)}</td>
@@ -879,19 +892,19 @@
       <div class="sum-wrap">
         <table class="sum">
           <tr><td>Current running bill amount</td><td class="ctr" style="width:48px;">AED</td><td class="num">${fmt(gross)}</td></tr>
-          <tr><td>Retention (${c.retentionRate || 0}%)</td><td class="ctr">AED</td><td class="num">${fmt(ret)}</td></tr>
+          <tr><td>Retention (${esc(c.retentionRate || 0)}%)</td><td class="ctr">AED</td><td class="num">${fmt(ret)}</td></tr>
           <tr><td>Payment received (excl. VAT)</td><td class="ctr">AED</td><td class="num">${fmt(received)}</td></tr>
           <tr><td>Other deduction</td><td class="ctr">AED</td><td class="num">${fmt(adv + (c.otherDeduction || 0))}</td></tr>
           <tr><td>Adjustment / rounding</td><td class="ctr">AED</td><td class="num">${c.adjustment ? (c.adjustment > 0 ? '+' : '') + fmt(c.adjustment) : '0.00'}</td></tr>
           <tr><td>Current Amount Due (before VAT)</td><td class="ctr">AED</td><td class="num">${fmt(beforeVat)}</td></tr>
-          <tr><td>VAT on current bill (${vatRate}%)</td><td class="ctr">AED</td><td class="num">${fmt(vat)}</td></tr>
+          <tr><td>VAT on current bill (${esc(vatRate)}%)</td><td class="ctr">AED</td><td class="num">${fmt(vat)}</td></tr>
           <tr class="tot"><td>TOTAL AMOUNT</td><td class="ctr">AED</td><td class="num">${fmt(total)}</td></tr>
         </table>
       </div>
-      <div class="words"><b>Amount in words:</b> ${amountInWords(total)}</div>
-      ${(org.stamp || org.signature) ? `<div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:24px;margin-top:18px;padding:0 8px;">
-        ${org.stamp ? `<img src="${org.stamp}" alt="Stamp" style="max-width:155px;max-height:110px;object-fit:contain;">` : ''}
-        ${org.signature ? `<div style="text-align:right;"><img src="${org.signature}" alt="Signature" style="max-width:140px;max-height:65px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div></div>` : ''}
+      <div class="words"><b>Amount in words:</b> ${esc(amountInWords(total))}</div>
+      ${(safeImg(org.stamp) || safeImg(org.signature)) ? `<div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:24px;margin-top:18px;padding:0 8px;">
+        ${safeImg(org.stamp) ? `<img src="${safeImg(org.stamp)}" alt="Stamp" style="max-width:155px;max-height:110px;object-fit:contain;">` : ''}
+        ${safeImg(org.signature) ? `<div style="text-align:right;"><img src="${safeImg(org.signature)}" alt="Signature" style="max-width:140px;max-height:65px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div></div>` : ''}
       </div>` : ''}
       <div class="foot">NB: This is an electronically generated invoice. Original signature or stamp is not required.</div>
       <div class="no-print" style="margin-top:20px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
@@ -901,14 +914,14 @@
 
   function purchasePage() {
     const rows = data.purchases.slice().reverse().map(b => `<tr>
-      <td><b>${b.invoiceNo}</b></td>
-      <td>${b.vendor}</td>
+      <td><b>${esc(b.invoiceNo)}</b></td>
+      <td>${esc(b.vendor)}</td>
       <td>${showDate(b.date)}</td>
-      <td>${b.allocations.map(a => `${a.category} (${a.bucket === 'Project' ? (data.projects.find(p => p.id === a.projectId)?.name || 'Project') : 'Overhead'})`).join(', ')}</td>
+      <td>${b.allocations.map(a => `${esc(a.category)} (${a.bucket === 'Project' ? esc(data.projects.find(p => p.id === a.projectId)?.name || 'Project') : 'Overhead'})`).join(', ')}</td>
       <td class="num">${AED(b.net)}</td>
       <td class="num">${AED(b.vat)}</td>
       <td class="num"><b>${AED(b.net + b.vat)}</b></td>
-      <td><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${b.id}')">Delete</button></td>
+      <td><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></td>
     </tr>`).join('');
 
     return `${heading('Purchase bills & costs', 'Record supplier invoices and allocate costs to projects or general overhead.', 'New purchase bill', 'LedgerlyApp.newPurchase()')}
@@ -923,8 +936,8 @@
         <div class="ledgerly-field"><label>Supplier / shop name</label><input name="vendor" required placeholder="e.g. Ducab / ABB"></div>
         <div class="ledgerly-field"><label>Supplier bill no.</label><input name="invoiceNo" required placeholder="e.g. SUP-1042"></div>
         <div class="ledgerly-field"><label>Date</label><input name="date" type="date" value="${iso(new Date())}"></div>
-        <div class="ledgerly-field"><label>Category</label><select name="category">${data.expenseCategories.map(c => `<option>${c}</option>`).join('')}</select></div>
-        <div class="ledgerly-field"><label>Allocate to</label><select name="projectId"><option value="">General Overhead</option>${data.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Category</label><select name="category">${data.expenseCategories.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Allocate to</label><select name="projectId"><option value="">General Overhead</option>${data.projects.map(p => `<option value="${safeId(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
         <div class="ledgerly-field"><label>Net amount (excl. VAT) AED</label><input name="net" type="number" step="0.01" required></div>
         <div class="ledgerly-field"><label>VAT amount AED</label><input name="vat" type="number" step="0.01" value="0"></div>
         <div class="ledgerly-field"><label>Description</label><input name="description" placeholder="Cables, switchgear, consumables..."></div>
@@ -974,20 +987,20 @@
     const outRows = taxBills.map(c => {
       const p = data.projects.find(x => x.id === c.projectId) || {};
       return `<tr>
-        <td><b>${c.taxInvoiceNo}</b><div class="ledgerly-smallmuted">${c.proformaNo || ''}</div></td>
+        <td><b>${esc(c.taxInvoiceNo)}</b><div class="ledgerly-smallmuted">${esc(c.proformaNo || '')}</div></td>
         <td>${showDate(c.taxDate || c.date)}</td>
-        <td>${p.name || '—'}</td>
-        <td>${p.client || '—'}</td>
+        <td>${esc(p.name || '—')}</td>
+        <td>${esc(p.client || '—')}</td>
         <td class="num">${AED(c.netBeforeVat || 0)}</td>
-        <td>${c.vatRate ?? p.vatRate ?? data.taxRate ?? 5}%</td>
+        <td>${esc(c.vatRate ?? p.vatRate ?? data.taxRate ?? 5)}%</td>
         <td class="num"><b>${AED(c.vat || 0)}</b></td>
         <td class="num">${AED(c.netPayable || 0)}</td>
       </tr>`;
     }).join('');
     const inRows = data.purchases.map(b => `<tr>
-      <td><b>${b.invoiceNo}</b></td>
+      <td><b>${esc(b.invoiceNo)}</b></td>
       <td>${showDate(b.date)}</td>
-      <td>${b.vendor}</td>
+      <td>${esc(b.vendor)}</td>
       <td class="num">${AED(b.net)}</td>
       <td class="num"><b>${AED(b.vat)}</b></td>
       <td class="num">${AED(b.net + b.vat)}</td>
@@ -1013,21 +1026,21 @@
     document.getElementById('ledgerlyContent').innerHTML = `${heading('Company & print setup', 'Company details printed on proformas and tax invoices.')}
     <section class="ledgerly-card ledgerly-panel">
       <form id="ledgerlyCompanyForm" class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Company name</label><input name="name" required value="${c.name || ''}"></div>
-        <div class="ledgerly-field"><label>UAE TRN</label><input name="trn" value="${c.trn || ''}" placeholder="15-digit Tax Registration Number"></div>
-        <div class="ledgerly-field"><label>Contact person</label><input name="contactName" value="${c.contactName || ''}"></div>
-        <div class="ledgerly-field"><label>Phone</label><input name="phone" value="${c.phone || ''}"></div>
-        <div class="ledgerly-field"><label>Email</label><input name="email" value="${c.email || ''}"></div>
-        <div class="ledgerly-field"><label>Tax invoice number prefix</label><input name="taxPrefix" value="${c.taxPrefix || 'TI'}"></div>
-        <div class="ledgerly-field"><label>Serial starts at</label><input name="taxSerialStart" type="number" value="${c.taxSerialStart ?? 1}"></div>
-        <div class="ledgerly-field"><label>Serial digits</label><input name="taxSerialDigits" type="number" value="${c.taxSerialDigits ?? 4}"></div>
-        <div class="ledgerly-field"><label>Tax invoice number format</label><input name="taxFormat" value="${c.taxFormat || '{PREFIX}-{YEAR}-{SEQ}'}"></div>
-        <div class="ledgerly-field"><label>Address</label><input name="address" value="${c.address || ''}"></div>
+        <div class="ledgerly-field"><label>Company name</label><input name="name" required value="${esc(c.name || '')}"></div>
+        <div class="ledgerly-field"><label>UAE TRN</label><input name="trn" value="${esc(c.trn || '')}" placeholder="15-digit Tax Registration Number"></div>
+        <div class="ledgerly-field"><label>Contact person</label><input name="contactName" value="${esc(c.contactName || '')}"></div>
+        <div class="ledgerly-field"><label>Phone</label><input name="phone" value="${esc(c.phone || '')}"></div>
+        <div class="ledgerly-field"><label>Email</label><input name="email" value="${esc(c.email || '')}"></div>
+        <div class="ledgerly-field"><label>Tax invoice number prefix</label><input name="taxPrefix" value="${esc(c.taxPrefix || 'TI')}"></div>
+        <div class="ledgerly-field"><label>Serial starts at</label><input name="taxSerialStart" type="number" value="${esc(c.taxSerialStart ?? 1)}"></div>
+        <div class="ledgerly-field"><label>Serial digits</label><input name="taxSerialDigits" type="number" value="${esc(c.taxSerialDigits ?? 4)}"></div>
+        <div class="ledgerly-field"><label>Tax invoice number format</label><input name="taxFormat" value="${esc(c.taxFormat || '{PREFIX}-{YEAR}-{SEQ}')}"></div>
+        <div class="ledgerly-field"><label>Address</label><input name="address" value="${esc(c.address || '')}"></div>
         <div class="ledgerly-field"><label>Date format</label><select name="dateFormat"><option ${c.dateFormat === 'DD/MM/YYYY' ? 'selected' : ''}>DD/MM/YYYY</option><option ${c.dateFormat === 'MM/DD/YYYY' ? 'selected' : ''}>MM/DD/YYYY</option><option ${c.dateFormat === 'YYYY-MM-DD' ? 'selected' : ''}>YYYY-MM-DD</option></select></div>
         <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px;">
-          <div class="ledgerly-field"><label>Company Logo</label><input type="file" accept="image/*" id="ledgerlyLogoInput"><div id="ledgerlyLogoPrev" style="margin-top:6px;">${c.logo ? `<img src="${c.logo}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No logo</span>'}</div></div>
-          <div class="ledgerly-field"><label>Company Stamp</label><input type="file" accept="image/*" id="ledgerlyStampInput"><div id="ledgerlyStampPrev" style="margin-top:6px;">${c.stamp ? `<img src="${c.stamp}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No stamp</span>'}</div></div>
-          <div class="ledgerly-field"><label>Authorized Signature</label><input type="file" accept="image/*" id="ledgerlySigInput"><div id="ledgerlySigPrev" style="margin-top:6px;">${c.signature ? `<img src="${c.signature}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No signature</span>'}</div></div>
+          <div class="ledgerly-field"><label>Company Logo</label><input type="file" accept="image/*" id="ledgerlyLogoInput"><div id="ledgerlyLogoPrev" style="margin-top:6px;">${safeImg(c.logo) ? `<img src="${safeImg(c.logo)}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No logo</span>'}</div></div>
+          <div class="ledgerly-field"><label>Company Stamp</label><input type="file" accept="image/*" id="ledgerlyStampInput"><div id="ledgerlyStampPrev" style="margin-top:6px;">${safeImg(c.stamp) ? `<img src="${safeImg(c.stamp)}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No stamp</span>'}</div></div>
+          <div class="ledgerly-field"><label>Authorized Signature</label><input type="file" accept="image/*" id="ledgerlySigInput"><div id="ledgerlySigPrev" style="margin-top:6px;">${safeImg(c.signature) ? `<img src="${safeImg(c.signature)}" style="max-width:120px;max-height:60px;">` : '<span class="ledgerly-smallmuted">No signature</span>'}</div></div>
         </div>
         <div style="grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:6px;">
           <button type="submit" class="ledgerly-btn primary">Save company profile</button>
@@ -1043,11 +1056,16 @@
         if (!f) return;
         const r = new FileReader();
         r.onload = () => {
-          if (key === 'logo') logo = r.result;
-          else if (key === 'stamp') stamp = r.result;
-          else signature = r.result;
+          const safeSrc = safeImg(r.result);
+          if (!safeSrc) {
+            alert('Please upload a valid PNG, JPEG, GIF, or WebP image.');
+            return;
+          }
+          if (key === 'logo') logo = safeSrc;
+          else if (key === 'stamp') stamp = safeSrc;
+          else signature = safeSrc;
           const pEl = document.getElementById(prev);
-          if (pEl) pEl.innerHTML = `<img src="${r.result}" style="max-width:120px;max-height:60px;">`;
+          if (pEl) pEl.innerHTML = `<img src="${safeSrc}" style="max-width:120px;max-height:60px;">`;
         };
         r.readAsDataURL(f);
       };
@@ -1075,7 +1093,7 @@
     if (!nav || !content) return;
 
     nav.querySelectorAll('button[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
-    if (crumb) crumb.innerHTML = `Project billing / <b>${page}</b>`;
+    if (crumb) crumb.innerHTML = `Project billing / <b>${esc(page)}</b>`;
     const sideOrg = document.getElementById('ledgerlySideOrgName');
     if (sideOrg && data.company?.name) sideOrg.textContent = data.company.name;
 
@@ -1124,6 +1142,51 @@
     });
   }
 
+  function attachCloudListener() {
+    const { rtdb: dbRef, auth: authRef } = getFirebaseServices();
+    if (!dbRef || !authRef || !authRef.currentUser || window._ledgerlyCloudListening) return;
+    window._ledgerlyCloudListening = true;
+    dbRef.ref('billing_ledger').on('value', snapshot => {
+      const cloud = snapshot.val();
+      if (cloud) {
+        data.projects = cloud.projects || [];
+        data.progressClaims = cloud.progressClaims || [];
+        data.receipts = cloud.receipts || [];
+        data.purchases = cloud.purchases || [];
+        data.vendors = cloud.vendors || [];
+        if (cloud.expenseCategories) data.expenseCategories = cloud.expenseCategories;
+        if (cloud.company) data.company = { ...seed.company, ...cloud.company };
+        try {
+          localStorage.setItem('ledgerlyData', JSON.stringify(data));
+        } catch (e) {}
+        setSyncStatus('● Cloud Synced', '#4ade80');
+        render();
+      } else if (data.projects.length || data.progressClaims.length || data.purchases.length) {
+        save();
+      } else {
+        setSyncStatus('● Cloud Ready', '#4ade80');
+      }
+    }, err => {
+      console.warn('Billing cloud listener notice:', err);
+      setSyncStatus('⚠ Sync Error: ' + (err.code || err.message || 'unknown'), '#f87171');
+    });
+  }
+
+  function detachCloudListener() {
+    const { rtdb: dbRef } = getFirebaseServices();
+    if (dbRef && window._ledgerlyCloudListening) {
+      dbRef.ref('billing_ledger').off();
+    }
+    window._ledgerlyCloudListening = false;
+  }
+
+  function signOut() {
+    const { auth: authRef } = getFirebaseServices();
+    if (authRef) {
+      authRef.signOut().catch(err => console.warn('Sign out error:', err));
+    }
+  }
+
   function initBillingModule() {
     const nav = document.getElementById('ledgerlyNav');
     if (nav && !nav.dataset.bound) {
@@ -1135,36 +1198,63 @@
     }
     // Modal closes only via Cancel or Submit (no accidental backdrop close)
 
-    const dbRef = getRtdb();
-    if (dbRef && !window._ledgerlyCloudListening) {
-      window._ledgerlyCloudListening = true;
-      dbRef.ref('billing_ledger').on('value', snapshot => {
-        const cloud = snapshot.val();
-        if (cloud) {
-          data.projects = cloud.projects || [];
-          data.progressClaims = cloud.progressClaims || [];
-          data.receipts = cloud.receipts || [];
-          data.purchases = cloud.purchases || [];
-          data.vendors = cloud.vendors || [];
-          if (cloud.expenseCategories) data.expenseCategories = cloud.expenseCategories;
-          if (cloud.company) data.company = { ...seed.company, ...cloud.company };
-          try {
-            localStorage.setItem('ledgerlyData', JSON.stringify(data));
-          } catch (e) {}
-          setSyncStatus('● Cloud Synced', '#4ade80');
-          render();
-        } else if (data.projects.length || data.progressClaims.length || data.purchases.length) {
-          save();
-        } else {
-          setSyncStatus('● Cloud Ready', '#4ade80');
+    const { auth: authRef } = getFirebaseServices();
+    const authGate = document.getElementById('billingAuthGate');
+    const rootEl = document.getElementById('ledgerlyRoot');
+    const authForm = document.getElementById('billingAuthForm');
+    const authErr = document.getElementById('billingAuthError');
+
+    if (authForm && !authForm.dataset.bound) {
+      authForm.dataset.bound = '1';
+      authForm.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!authRef) {
+          if (authErr) {
+            authErr.textContent = 'Firebase Authentication is not initialized.';
+            authErr.style.display = 'block';
+          }
+          return;
         }
-      }, err => {
-        console.warn('Billing cloud listener notice:', err);
-        setSyncStatus('⚠ Sync Error: ' + (err.code || err.message || 'unknown'), '#f87171');
+        const email = document.getElementById('billingEmailInput')?.value?.trim() || '';
+        const password = document.getElementById('billingPasswordInput')?.value || '';
+        const btn = document.getElementById('billingSignInBtn');
+        if (authErr) authErr.style.display = 'none';
+        if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }
+        authRef.signInWithEmailAndPassword(email, password)
+          .catch(err => {
+            if (authErr) {
+              authErr.textContent = err.message || 'Sign in failed. Check email and password.';
+              authErr.style.display = 'block';
+            }
+          })
+          .finally(() => {
+            if (btn) { btn.disabled = false; btn.textContent = 'Sign In to Billing'; }
+          });
       });
     }
 
-    render();
+    if (authRef) {
+      if (!window._ledgerlyAuthListening) {
+        window._ledgerlyAuthListening = true;
+        authRef.onAuthStateChanged(user => {
+          if (user) {
+            if (authGate) authGate.style.display = 'none';
+            if (rootEl) rootEl.style.display = '';
+            attachCloudListener();
+            render();
+          } else {
+            detachCloudListener();
+            if (authGate) authGate.style.display = 'flex';
+            if (rootEl && authGate) rootEl.style.display = 'none';
+            setSyncStatus('○ Sign in for Cloud Sync', '#94a3b8');
+          }
+        });
+      }
+    } else {
+      if (authGate) authGate.style.display = 'none';
+      if (rootEl) rootEl.style.display = '';
+      render();
+    }
   }
 
   if (typeof window !== 'undefined') {
@@ -1186,7 +1276,8 @@
       newPurchase,
       deletePurchase,
       closeModal,
-      toggleFullscreen
+      toggleFullscreen,
+      signOut
     };
   }
 

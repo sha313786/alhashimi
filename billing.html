@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://www.gstatic.com; frame-ancestors 'self';">
   <title>Billing &amp; Accounting — Al Hashimi Electrical Installation Works LLC</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +29,32 @@
   </style>
 </head>
 <body>
-  <div class="ledgerly-root" id="ledgerlyRoot">
+  <div id="billingAuthGate" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--navy-darkest);">
+    <div style="width:100%;max-width:420px;background:rgba(15,23,42,0.92);border:1px solid rgba(245,180,0,0.28);border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <div class="ledgerly-logo">AH</div>
+        <div class="ledgerly-brandname">Al Hashimi<span>Billing &amp; Accounts · Sign In</span></div>
+      </div>
+      <p style="margin:0 0 18px;font-size:13px;color:#94a3b8;line-height:1.5;">Sign in with your authorized Firebase admin account to access project billing, tax invoices, and cloud ledger sync.</p>
+      <form id="billingAuthForm" onsubmit="return false;">
+        <div style="margin-bottom:12px;">
+          <label for="billingEmailInput" style="display:block;font-size:12px;font-weight:600;color:#cbd5e1;margin-bottom:6px;">Admin Email</label>
+          <input id="billingEmailInput" type="email" required autocomplete="username" placeholder="admin@alhashimillc.com" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:#0b1324;color:#fff;font-size:14px;">
+        </div>
+        <div style="margin-bottom:16px;">
+          <label for="billingPasswordInput" style="display:block;font-size:12px;font-weight:600;color:#cbd5e1;margin-bottom:6px;">Password</label>
+          <input id="billingPasswordInput" type="password" required autocomplete="current-password" placeholder="••••••••" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:#0b1324;color:#fff;font-size:14px;">
+        </div>
+        <div id="billingAuthError" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:12px;"></div>
+        <button type="submit" id="billingSignInBtn" class="ledgerly-btn primary" style="width:100%;justify-content:center;padding:11px 16px;">Sign In to Billing</button>
+      </form>
+      <div style="margin-top:14px;text-align:center;">
+        <a href="index.html?admin=true" style="font-size:12px;color:#94a3b8;text-decoration:none;">← Back to Main Admin</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="ledgerly-root" id="ledgerlyRoot" style="display:none;">
     <aside class="ledgerly-sidebar">
       <div class="ledgerly-brand">
         <div class="ledgerly-logo">AH</div>
@@ -62,6 +89,7 @@
           <span class="ledgerly-period" id="ledgerlySyncStatus">● Cloud Sync</span>
           <span class="ledgerly-period">UAE &middot; AED</span>
           <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.exportData()">⇩ Export</button>
+          <button type="button" class="ledgerly-btn" id="billingSignOutBtn" onclick="LedgerlyApp.signOut()">🔒 Sign Out</button>
           <a href="index.html?admin=true" class="ledgerly-btn" style="text-decoration:none;">← Back to Admin</a>
         </div>
       </header>
@@ -78,9 +106,10 @@
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-  <script src="js/config/firebase.js?v=10.5"></script>
-  <script src="js/modules/billing.js?v=10.5"></script>
+  <script src="js/config/firebase.js?v=11.0"></script>
+  <script src="js/modules/billing.js?v=11.0"></script>
   <script>
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => LedgerlyApp.init());

@@ -11,8 +11,9 @@ function initProjectPortfolio() {
   const closeBtn = document.getElementById('closeCaseStudyBtn');
   const allCountEl = document.getElementById('allProjectsCount');
 
-  // 0. Initialize Cloud Live Sync (Firebase Firestore)
+  // 0. Initialize Cloud Live Sync (Firebase Firestore & Auth)
   let db = null;
+  let auth = null;
   const fbConfig = window.FIREBASE_CONFIG;
   const isCloudEnabled = typeof firebase !== 'undefined' && fbConfig && fbConfig.projectId && fbConfig.projectId.trim() !== '';
 
@@ -22,6 +23,9 @@ function initProjectPortfolio() {
         firebase.initializeApp(fbConfig);
       }
       db = firebase.firestore();
+      if (typeof firebase.auth === 'function') {
+        auth = firebase.auth();
+      }
       console.log('Al Hashimi: Firebase Cloud Live Sync active.');
     } catch (err) {
       console.warn('Al Hashimi: Firebase init notice:', err);
@@ -334,12 +338,13 @@ function initProjectPortfolio() {
 
   const adminAuthView = document.getElementById('adminAuthView');
   const adminDashboardView = document.getElementById('adminDashboardView');
-  const adminPinInput = document.getElementById('adminPinInput');
+  const adminAuthForm = document.getElementById('adminAuthForm');
+  const adminEmailInput = document.getElementById('adminEmailInput');
+  const adminPasswordInput = document.getElementById('adminPasswordInput');
   const adminUnlockBtn = document.getElementById('adminUnlockBtn');
-  const adminDemoUnlockBtn = document.getElementById('adminDemoUnlockBtn');
-  const adminChangePinBtn = document.getElementById('adminChangePinBtn');
+  const adminUserBadge = document.getElementById('adminUserBadge');
   const adminLogoutBtn = document.getElementById('adminLogoutBtn');
-  const adminPinError = document.getElementById('adminPinError');
+  const adminAuthError = document.getElementById('adminAuthError');
 
   const tabAddBtn = document.getElementById('adminTabAddBtn');
   const tabManageBtn = document.getElementById('adminTabManageBtn');
@@ -420,7 +425,7 @@ function initProjectPortfolio() {
   // Open Admin Modal
   function openAdmin() {
     if (!adminModal) return;
-    const isAuthed = sessionStorage.getItem('alhashimi_admin_auth') === 'true';
+    const isAuthed = Boolean(auth && auth.currentUser);
 
     try {
       updateCloudSyncStatus();
@@ -429,16 +434,18 @@ function initProjectPortfolio() {
     if (isAuthed) {
       if (adminAuthView) adminAuthView.style.display = 'none';
       if (adminDashboardView) adminDashboardView.style.display = 'block';
+      if (adminUserBadge && auth.currentUser.email) {
+        adminUserBadge.textContent = auth.currentUser.email;
+      }
       switchAdminTab('add');
       renderManageList();
     } else {
       if (adminAuthView) adminAuthView.style.display = 'block';
       if (adminDashboardView) adminDashboardView.style.display = 'none';
-      if (adminPinInput) {
-        adminPinInput.value = '';
-        setTimeout(() => adminPinInput.focus(), 150);
+      if (adminEmailInput) {
+        setTimeout(() => adminEmailInput.focus(), 150);
       }
-      if (adminPinError) adminPinError.style.display = 'none';
+      if (adminAuthError) adminAuthError.style.display = 'none';
     }
 
     try {
@@ -543,95 +550,81 @@ function initProjectPortfolio() {
     });
   }
 
-  // PIN Unlock Verification (supports custom PIN synced via localStorage + Cloud Firestore)
-  let activeAdminPin = localStorage.getItem('alhashimi_admin_pin') || '1988';
-  if (db) {
-    db.collection('settings').doc('admin_config').get().then(doc => {
-      if (doc.exists && doc.data().adminPin) {
-        activeAdminPin = String(doc.data().adminPin);
-        localStorage.setItem('alhashimi_admin_pin', activeAdminPin);
-      }
-    }).catch(() => {});
+  // Firebase Authentication Sign-In / Sign-Out
+  function showAdminAuthenticated(user) {
+    if (adminAuthView) adminAuthView.style.display = 'none';
+    if (adminDashboardView) adminDashboardView.style.display = 'block';
+    if (adminAuthError) adminAuthError.style.display = 'none';
+    if (adminUserBadge && user && user.email) {
+      adminUserBadge.textContent = user.email;
+    }
+    updateCloudSyncStatus();
+    switchAdminTab('add');
+    renderManageList();
+    initLeadsListener();
+    loadCloudEmailConfig();
   }
 
-  function verifyPin() {
-    const pin = adminPinInput ? adminPinInput.value.trim() : '';
-    if (pin === activeAdminPin) {
-      sessionStorage.setItem('alhashimi_admin_auth', 'true');
-      if (adminAuthView) adminAuthView.style.display = 'none';
-      if (adminDashboardView) adminDashboardView.style.display = 'block';
-      if (adminPinError) adminPinError.style.display = 'none';
-      updateCloudSyncStatus();
-      switchAdminTab('add');
-      renderManageList();
-      showToast('Admin center unlocked successfully.');
-    } else {
-      if (adminPinError) adminPinError.style.display = 'block';
-      if (adminPinInput) adminPinInput.select();
+  function showAdminSignedOut() {
+    if (adminDashboardView) adminDashboardView.style.display = 'none';
+    if (adminAuthView) adminAuthView.style.display = 'block';
+    if (adminAuthError) adminAuthError.style.display = 'none';
+    if (adminPasswordInput) adminPasswordInput.value = '';
+    if (typeof leadsUnsubscribe === 'function') {
+      leadsUnsubscribe();
+      leadsUnsubscribe = null;
     }
   }
 
-  if (adminUnlockBtn) adminUnlockBtn.addEventListener('click', verifyPin);
-  if (adminPinInput) {
-    adminPinInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        verifyPin();
+  if (auth) {
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        showAdminAuthenticated(user);
+      } else {
+        showAdminSignedOut();
       }
     });
   }
 
-  if (adminDemoUnlockBtn) {
-    adminDemoUnlockBtn.addEventListener('click', () => {
-      sessionStorage.setItem('alhashimi_admin_auth', 'true');
-      if (adminAuthView) adminAuthView.style.display = 'none';
-      if (adminDashboardView) adminDashboardView.style.display = 'block';
-      updateCloudSyncStatus();
-      switchAdminTab('add');
-      renderManageList();
-      showToast('Quick demo admin access granted.');
-    });
-  }
+  if (adminAuthForm) {
+    adminAuthForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!auth) {
+        if (adminAuthError) {
+          adminAuthError.textContent = 'Firebase Auth is not initialized.';
+          adminAuthError.style.display = 'block';
+        }
+        return;
+      }
+      const email = adminEmailInput ? adminEmailInput.value.trim() : '';
+      const password = adminPasswordInput ? adminPasswordInput.value : '';
+      if (!email || !password) return;
 
-  if (adminChangePinBtn) {
-    adminChangePinBtn.addEventListener('click', () => {
-      const current = prompt('Enter current Admin PIN:');
-      if (current === null) return;
-      if (current.trim() !== activeAdminPin) {
-        alert('Incorrect current PIN.');
-        return;
+      if (adminUnlockBtn) adminUnlockBtn.disabled = true;
+      if (adminAuthError) adminAuthError.style.display = 'none';
+
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+        showToast('Signed in to Admin Center.');
+      } catch (err) {
+        if (adminAuthError) {
+          adminAuthError.textContent = err.message || 'Invalid email or password.';
+          adminAuthError.style.display = 'block';
+        }
+      } finally {
+        if (adminUnlockBtn) adminUnlockBtn.disabled = false;
       }
-      const nextPin = prompt('Enter new Admin PIN (at least 4 characters):');
-      if (nextPin === null) return;
-      const trimmed = nextPin.trim();
-      if (trimmed.length < 4) {
-        alert('PIN must be at least 4 characters.');
-        return;
-      }
-      activeAdminPin = trimmed;
-      localStorage.setItem('alhashimi_admin_pin', trimmed);
-      if (db) {
-        db.collection('settings').doc('admin_config').set({
-          adminPin: trimmed,
-          updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.warn('Cloud PIN save warning:', err));
-      }
-      showToast('Admin PIN updated & synced to Cloud!');
     });
   }
 
   if (adminLogoutBtn) {
-    adminLogoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem('alhashimi_admin_auth');
+    adminLogoutBtn.addEventListener('click', async () => {
       if (adminModal) adminModal.classList.remove('admin-modal-fullscreen');
-      if (adminDashboardView) adminDashboardView.style.display = 'none';
-      if (adminAuthView) adminAuthView.style.display = 'block';
-      if (adminPinInput) {
-        adminPinInput.value = '';
-        setTimeout(() => adminPinInput.focus(), 150);
+      if (auth) {
+        await auth.signOut().catch(() => {});
       }
-      if (adminPinError) adminPinError.style.display = 'none';
-      showToast('Logged out of Admin Center.');
+      showAdminSignedOut();
+      showToast('Signed out of Admin Center.');
     });
   }
 
@@ -1242,18 +1235,22 @@ if (typeof module !== 'undefined' && module.exports) {
   // 7. Cloud Leads & Inquiry Management Subsystem
   // ==========================================================================
   let cachedLeads = [];
+  let leadsUnsubscribe = null;
 
   function initLeadsListener() {
+    if (!auth || !auth.currentUser) return;
+    if (leadsUnsubscribe) return;
+
     // 1. Initial load from local cache for instant UI response
     try {
       cachedLeads = JSON.parse(localStorage.getItem('alhashimi_leads') || '[]');
       if (adminLeadsCount) adminLeadsCount.textContent = cachedLeads.length;
     } catch(e) {}
 
-    // 2. Real-time Cloud Firestore Listener for tender inquiries
+    // 2. Real-time Cloud Firestore Listener for tender inquiries (authenticated only)
     if (db) {
       try {
-        db.collection('tender_inquiries').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+        leadsUnsubscribe = db.collection('tender_inquiries').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
           const list = [];
           snapshot.forEach(doc => {
             const data = doc.data();
@@ -1273,8 +1270,6 @@ if (typeof module !== 'undefined' && module.exports) {
       }
     }
   }
-
-  initLeadsListener();
 
   function renderLeadsList() {
     if (!adminLeadsList) return;
@@ -1420,16 +1415,18 @@ if (typeof module !== 'undefined' && module.exports) {
                       '';
   updateEmailBridgeUI(activeWeb3Key);
 
-  if (db) {
-    db.collection('settings').doc('email_config').get().then(doc => {
-      if (doc.exists && doc.data().web3FormsAccessKey) {
-        const cloudKey = doc.data().web3FormsAccessKey;
-        activeWeb3Key = cloudKey;
-        if (window.EMAIL_CONFIG) window.EMAIL_CONFIG.web3FormsAccessKey = cloudKey;
-        localStorage.setItem('alhashimi_web3forms_key', cloudKey);
-        updateEmailBridgeUI(cloudKey);
-      }
-    }).catch(e => console.warn('Could not fetch cloud email settings:', e));
+  function loadCloudEmailConfig() {
+    if (db && auth && auth.currentUser) {
+      db.collection('settings').doc('email_config').get().then(doc => {
+        if (doc.exists && doc.data().web3FormsAccessKey) {
+          const cloudKey = doc.data().web3FormsAccessKey;
+          activeWeb3Key = cloudKey;
+          if (window.EMAIL_CONFIG) window.EMAIL_CONFIG.web3FormsAccessKey = cloudKey;
+          localStorage.setItem('alhashimi_web3forms_key', cloudKey);
+          updateEmailBridgeUI(cloudKey);
+        }
+      }).catch(e => console.warn('Could not fetch cloud email settings:', e));
+    }
   }
 
   if (saveWeb3FormsKeyBtn) {
