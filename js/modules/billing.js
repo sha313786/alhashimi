@@ -354,13 +354,41 @@
         <div class="ledgerly-field"><label>VAT applicable?</label><select name="vatEnabled"><option value="true" ${p.vatEnabled !== false ? 'selected' : ''}>Yes</option><option value="false" ${p.vatEnabled === false ? 'selected' : ''}>No</option></select></div>
         <div class="ledgerly-field"><label>VAT rate (%)</label><input name="vatRate" type="number" step="0.01" value="${esc(p.vatRate ?? 5)}"></div>
       </div>
+      <div id="lpProjectTrnErr" style="display:none;margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:12px;"></div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
         <button type="submit" class="ledgerly-btn primary">${existing ? 'Save changes' : 'Save project'}</button>
       </div>`
     );
+    const checkProjectTrn = () => {
+      const mForm = document.getElementById('ledgerlyMform');
+      const errEl = document.getElementById('lpProjectTrnErr');
+      const cName = String(mForm?.querySelector('[name="client"]')?.value || '').trim().toLowerCase();
+      const cTrn = String(mForm?.querySelector('[name="clientTrn"]')?.value || '').trim();
+      let conflict = null;
+      if (cTrn) {
+        if (data.company?.trn && String(data.company.trn).trim() === cTrn) {
+          conflict = data.company.name || 'Your company';
+        } else {
+          const hit = data.projects.find(x => x.id !== existing?.id && String(x.clientTrn || '').trim() === cTrn && String(x.client || '').trim().toLowerCase() !== cName);
+          if (hit) conflict = hit.client;
+        }
+      }
+      if (errEl) {
+        errEl.textContent = conflict ? `TRN "${cTrn}" is already used by "${conflict}". Enter a unique TRN for this company.` : '';
+        errEl.style.display = conflict ? 'block' : 'none';
+      }
+      return conflict;
+    };
+    const mFormProj = document.getElementById('ledgerlyMform');
+    mFormProj?.querySelector('[name="client"]')?.addEventListener('input', checkProjectTrn);
+    mFormProj?.querySelector('[name="clientTrn"]')?.addEventListener('input', checkProjectTrn);
     document.getElementById('ledgerlyMform').onsubmit = e => {
       e.preventDefault();
+      if (checkProjectTrn()) {
+        document.getElementById('ledgerlyMform')?.querySelector('[name="clientTrn"]')?.focus();
+        return;
+      }
       const f = new FormData(e.target);
       const saved = {
         id: existing?.id || 'p_' + Date.now(),
@@ -1015,6 +1043,7 @@
         <div class="ledgerly-field"><label>VAT amount AED</label><input name="vat" type="number" step="0.01" value="${esc(b.vat ?? 0)}"></div>
         <div class="ledgerly-field"><label>Description</label><input name="description" value="${esc(alloc.description || '')}" placeholder="Cables, switchgear, consumables..."></div>
       </div>
+      <div id="lpPurchaseTrnErr" style="display:none;margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:12px;"></div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
         <button type="submit" class="ledgerly-btn primary">${existing ? 'Save changes' : 'Save purchase bill'}</button>
@@ -1022,23 +1051,57 @@
     );
     const vInput = document.getElementById('lpPurchaseVendor');
     const trnInput = document.getElementById('lpPurchaseVendorTrn');
+    const trnErr = document.getElementById('lpPurchaseTrnErr');
+    const findTrnConflict = (vendorName, trnVal) => {
+      const trn = String(trnVal || '').trim();
+      const vNorm = String(vendorName || '').trim().toLowerCase();
+      if (!trn) return null;
+      if (data.company?.trn && String(data.company.trn).trim() === trn) {
+        return data.company.name || 'Your company';
+      }
+      for (const [k, v] of Object.entries(vendorTrnMap)) {
+        if (String(v || '').trim() === trn && k.trim().toLowerCase() !== vNorm) {
+          return k;
+        }
+      }
+      return null;
+    };
+    const validatePurchaseTrn = () => {
+      if (!vInput || !trnInput) return null;
+      const conflict = findTrnConflict(vInput.value, trnInput.value);
+      if (trnErr) {
+        trnErr.textContent = conflict ? `TRN "${trnInput.value.trim()}" is already assigned to "${conflict}". One company's TRN cannot be used for another company.` : '';
+        trnErr.style.display = conflict ? 'block' : 'none';
+      }
+      trnInput.style.borderColor = conflict ? '#ef4444' : '';
+      return conflict;
+    };
     if (vInput && trnInput) {
       const syncVendorTrn = () => {
         const knownTrn = vendorTrnMap[vInput.value.trim()];
-        if (knownTrn && (!trnInput.value || trnInput.dataset.auto === '1')) {
+        if (trnInput.dataset.auto === '1') {
+          trnInput.value = knownTrn || '';
+        } else if (knownTrn && !trnInput.value) {
           trnInput.value = knownTrn;
           trnInput.dataset.auto = '1';
         }
+        validatePurchaseTrn();
       };
       if (!trnInput.value) trnInput.dataset.auto = '1';
       vInput.addEventListener('input', syncVendorTrn);
       vInput.addEventListener('change', syncVendorTrn);
       trnInput.addEventListener('input', () => {
         trnInput.dataset.auto = trnInput.value ? '0' : '1';
+        validatePurchaseTrn();
       });
+      validatePurchaseTrn();
     }
     document.getElementById('ledgerlyMform').onsubmit = e => {
       e.preventDefault();
+      if (validatePurchaseTrn()) {
+        trnInput?.focus();
+        return;
+      }
       const f = new FormData(e.target);
       const pid = f.get('projectId');
       const net = +f.get('net') || 0;
