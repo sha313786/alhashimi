@@ -118,11 +118,13 @@
 
   const VALID_PAGES = ['Overview', 'Projects', 'Progress bills', 'Purchases', 'VAT Summary', 'Company'];
   let page = 'Overview';
+  let activeProjectId = null;
   try {
     const savedPage = localStorage.getItem('ledgerlyPage');
     if (VALID_PAGES.includes(savedPage)) page = savedPage;
   } catch (e) {}
   function setPage(p) {
+    activeProjectId = null;
     page = VALID_PAGES.includes(p) ? p : 'Overview';
     try { localStorage.setItem('ledgerlyPage', page); } catch (e) {}
   }
@@ -160,6 +162,9 @@
     const [y, m, d] = parts;
     return esc(data.company?.dateFormat === 'MM/DD/YYYY' ? `${m}/${d}/${y}` : data.company?.dateFormat === 'YYYY-MM-DD' ? `${y}-${m}-${d}` : `${d}/${m}/${y}`);
   }
+
+  const byDateDesc = (aD, bD, aId, bId) => String(bD || '').slice(0, 10).localeCompare(String(aD || '').slice(0, 10)) || String(bId || '').localeCompare(String(aId || ''));
+  const byDateAsc = (aD, bD, aId, bId) => String(aD || '').slice(0, 10).localeCompare(String(bD || '').slice(0, 10)) || String(aId || '').localeCompare(String(bId || ''));
 
   const cashReceived = c => data.receipts.filter(r => r.claimId === c.id).reduce((s, r) => s + r.amount, 0);
   const projectClaims = p => data.progressClaims.filter(c => c.projectId === p.id);
@@ -257,7 +262,8 @@
 
   function projectLedger(id) {
     const p = data.projects.find(x => x.id === id);
-    if (!p) return;
+    if (!p) { activeProjectId = null; return; }
+    activeProjectId = p.id;
     const cs = projectClaims(p), ids = new Set(cs.map(c => c.id));
     const linked = data.receipts.filter(r => ids.has(r.claimId));
     const paid = linked.reduce((n, r) => n + r.amount, 0);
@@ -281,20 +287,20 @@
     </div>
     <section class="ledgerly-card ledgerly-panel">
       <div class="ledgerly-panelhead"><h3>Progress bills</h3><button type="button" class="ledgerly-btn" onclick="LedgerlyApp.editProject('${safeId(p.id)}')">Edit project</button></div>
-      ${table(['Proforma / RAB', 'Issue date', 'Progress', 'Bill amount', 'Received', 'Balance', 'Retention', 'Tax inv no.', 'VAT', 'Total', 'Stage'], cs.map(c => `<tr><td>${esc(c.proformaNo)}<div class="ledgerly-smallmuted">${esc(c.runningBillNo || '')}</div></td><td>${showDate(c.taxDate || c.date)}</td><td>${esc(c.progressPercent)}%</td><td class="num">${AED(c.taxInvoiceNo ? c.certifiedAmount : c.claimAmount)}</td><td class="num">${AED(c.taxInvoiceNo ? c.receiptsIncludedAtIssue || 0 : c.proformaReceived || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? dueAmount(c) : Math.max(0, (c.claimAmount || 0) - (c.proformaReceived || 0)))}</td><td>${esc(c.retentionRate || 0)}% &middot; ${AED(c.retention || 0)}</td><td>${esc(c.taxInvoiceNo || '—')}</td><td class="num">${AED(c.taxInvoiceNo ? c.vat || 0 : c.proformaVat || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? c.netPayable : c.proformaTotal || 0)}</td><td>${badge(c.status)}</td></tr>`).join(''))}
+      ${table(['Proforma / RAB', 'Issue date', 'Progress', 'Bill amount', 'Received', 'Balance', 'Retention', 'Tax inv no.', 'VAT', 'Total', 'Stage'], cs.slice().sort((a, b) => byDateDesc(a.taxDate || a.date, b.taxDate || b.date, a.id, b.id)).map(c => `<tr><td>${esc(c.proformaNo)}<div class="ledgerly-smallmuted">${esc(c.runningBillNo || '')}</div></td><td>${showDate(c.taxDate || c.date)}</td><td>${esc(c.progressPercent)}%</td><td class="num">${AED(c.taxInvoiceNo ? c.certifiedAmount : c.claimAmount)}</td><td class="num">${AED(c.taxInvoiceNo ? c.receiptsIncludedAtIssue || 0 : c.proformaReceived || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? dueAmount(c) : Math.max(0, (c.claimAmount || 0) - (c.proformaReceived || 0)))}</td><td>${esc(c.retentionRate || 0)}% &middot; ${AED(c.retention || 0)}</td><td>${esc(c.taxInvoiceNo || '—')}</td><td class="num">${AED(c.taxInvoiceNo ? c.vat || 0 : c.proformaVat || 0)}</td><td class="num">${AED(c.taxInvoiceNo ? c.netPayable : c.proformaTotal || 0)}</td><td>${badge(c.status)}</td></tr>`).join(''))}
     </section>
     <section class="ledgerly-card ledgerly-panel" style="margin-top:14px">
       <div class="ledgerly-panelhead"><h3>Payment receipts by bill</h3><span class="ledgerly-smallmuted">Excluding VAT</span></div>
-      ${table(['Date', 'Proforma / tax invoice', 'Reference', 'Amount'], [...linked.map(r => { const c = cs.find(x => x.id === r.claimId); return `<tr><td>${showDate(r.date)}</td><td>${esc(c?.proformaNo || '')} &middot; ${esc(c?.taxInvoiceNo || c?.runningBillNo || '')}</td><td>${esc(r.reference || '—')}</td><td class="num">${AED(r.amount)}</td></tr>`; }), ...(unallocated ? [`<tr><td>Opening balance</td><td>Not assigned to bill</td><td>Before Ledgerly</td><td class="num">${AED(unallocated)}</td></tr>`] : [])].join(''))}
+      ${table(['Date', 'Proforma / tax invoice', 'Reference', 'Amount'], [...linked.slice().sort((a, b) => byDateDesc(a.date, b.date, a.id, b.id)).map(r => { const c = cs.find(x => x.id === r.claimId); return `<tr><td>${showDate(r.date)}</td><td>${esc(c?.proformaNo || '')} &middot; ${esc(c?.taxInvoiceNo || c?.runningBillNo || '')}</td><td>${esc(r.reference || '—')}</td><td class="num">${AED(r.amount)}</td></tr>`; }), ...(unallocated ? [`<tr><td>Opening balance</td><td>Not assigned to bill</td><td>Before Ledgerly</td><td class="num">${AED(unallocated)}</td></tr>`] : [])].join(''))}
     </section>
     <section class="ledgerly-card ledgerly-panel" style="margin-top:14px">
       <div class="ledgerly-panelhead"><h3>Purchase bills allocated to this project</h3><span class="ledgerly-smallmuted">${new Set(alloc.map(x => x.bill.id)).size} bills &middot; ${AED(cost)} before VAT</span></div>
-      ${table(['Supplier bill no.', 'Shop / supplier', 'Date', 'Category', 'Description', 'Allocated net', 'VAT', 'Total'], alloc.map(x => `<tr><td>${esc(x.bill.invoiceNo)}</td><td>${esc(x.bill.vendor)}</td><td>${showDate(x.bill.date)}</td><td>${esc(x.line.category)}</td><td>${esc(x.line.description || '—')}</td><td class="num">${AED(x.line.net)}</td><td class="num">${AED(x.line.vat)}</td><td class="num">${AED(x.line.net + x.line.vat)}</td></tr>`).join(''))}
+      ${table(['Supplier bill no.', 'Shop / supplier', 'Date', 'Category', 'Description', 'Allocated net', 'VAT', 'Total'], alloc.slice().sort((a, b) => byDateDesc(a.bill.date, b.bill.date, a.bill.id, b.bill.id)).map(x => `<tr><td>${esc(x.bill.invoiceNo)}</td><td>${esc(x.bill.vendor)}</td><td>${showDate(x.bill.date)}</td><td>${esc(x.line.category)}</td><td>${esc(x.line.description || '—')}</td><td class="num">${AED(x.line.net)}</td><td class="num">${AED(x.line.vat)}</td><td class="num">${AED(x.line.net + x.line.vat)}</td></tr>`).join(''))}
     </section>`;
   }
 
   function progressBillsPage() {
-    const rows = data.progressClaims.slice().reverse().map(c => {
+    const rows = data.progressClaims.slice().sort((a, b) => byDateDesc(a.taxDate || a.date, b.taxDate || b.date, a.id, b.id)).map(c => {
       const p = data.projects.find(x => x.id === c.projectId) || {};
       const gross = c.taxInvoiceNo ? (c.certifiedAmount || 0) : c.claimAmount;
       const received = c.taxInvoiceNo ? (c.receiptsIncludedAtIssue || 0) : (c.proformaReceived || 0);
@@ -981,7 +987,7 @@
     const vendors = [...new Set(data.purchases.map(b => String(b.vendor || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const totalNet = filtered.reduce((n, b) => n + Number(b.net || 0), 0);
     const totalVat = filtered.reduce((n, b) => n + Number(b.vat || 0), 0);
-    const rows = filtered.slice().reverse().map(b => `<tr>
+    const rows = filtered.slice().sort((a, b) => byDateDesc(a.date, b.date, a.id, b.id)).map(b => `<tr>
       <td><b>${esc(b.invoiceNo)}</b></td>
       <td>${esc(b.vendor)}${b.vendorTrn ? `<div class="ledgerly-smallmuted">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
       <td>${showDate(b.date)}</td>
@@ -1264,8 +1270,8 @@
       if (vatTo && (!d || d > vatTo)) return false;
       return true;
     };
-    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo && inRange(c.taxDate || c.date));
-    const purchases = data.purchases.filter(b => inRange(b.date));
+    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo && inRange(c.taxDate || c.date)).sort((a, b) => byDateDesc(a.taxDate || a.date, b.taxDate || b.date, a.id, b.id));
+    const purchases = data.purchases.filter(b => inRange(b.date)).sort((a, b) => byDateDesc(a.date, b.date, a.id, b.id));
     const outVat = taxBills.reduce((n, c) => n + (c.vat || 0), 0);
     const inVat = purchases.reduce((n, b) => n + (b.vat || 0), 0);
     const netVat = outVat - inVat;
@@ -1328,8 +1334,8 @@
       if (vatTo && (!d || d > vatTo)) return false;
       return true;
     };
-    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo && inRange(c.taxDate || c.date));
-    const purchases = data.purchases.filter(b => inRange(b.date));
+    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo && inRange(c.taxDate || c.date)).sort((a, b) => byDateAsc(a.taxDate || a.date, b.taxDate || b.date, a.id, b.id));
+    const purchases = data.purchases.filter(b => inRange(b.date)).sort((a, b) => byDateAsc(a.date, b.date, a.id, b.id));
     const outBeforeVat = taxBills.reduce((n, c) => n + Number(c.netBeforeVat || 0), 0);
     const outVat = taxBills.reduce((n, c) => n + Number(c.vat || 0), 0);
     const outTotal = taxBills.reduce((n, c) => n + Number(c.netPayable || 0), 0);
@@ -1508,6 +1514,11 @@
     if (sideOrg && data.company?.name) sideOrg.textContent = data.company.name;
 
     if (page === 'Company') { openCompany(); return; }
+    if (activeProjectId && data.projects.some(x => x.id === activeProjectId)) {
+      projectLedger(activeProjectId);
+      return;
+    }
+    activeProjectId = null;
     content.innerHTML =
       page === 'Overview' ? homeProgress() :
       page === 'Projects' ? projectsPage() :
@@ -1611,6 +1622,27 @@
   }
 
   function signOut() {
+    if (typeof window !== 'undefined' && !window._ledgerlyStorageListening) {
+      window._ledgerlyStorageListening = true;
+      window.addEventListener('storage', e => {
+        if (e.key === 'ledgerlyData' && e.newValue) {
+          try {
+            const next = JSON.parse(e.newValue);
+            data.projects = toArray(next.projects);
+            data.progressClaims = toArray(next.progressClaims);
+            data.receipts = toArray(next.receipts);
+            data.purchases = toArray(next.purchases).map(b => ({ ...b, allocations: toArray(b.allocations) }));
+            data.vendors = toArray(next.vendors);
+            if (next.vendorTrns && typeof next.vendorTrns === 'object') data.vendorTrns = next.vendorTrns;
+            if (next.expenseCategories) data.expenseCategories = toArray(next.expenseCategories);
+            if (next.company) data.company = { ...seed.company, ...next.company };
+            if (next.billingUpdatedAt) data.billingUpdatedAt = next.billingUpdatedAt;
+            render();
+          } catch (err) {}
+        }
+      });
+    }
+
     const { auth: authRef } = getFirebaseServices();
     if (authRef) {
       authRef.signOut().catch(err => console.warn('Sign out error:', err));
@@ -1627,6 +1659,27 @@
       });
     }
     // Modal closes only via Cancel or Submit (no accidental backdrop close)
+
+    if (typeof window !== 'undefined' && !window._ledgerlyStorageListening) {
+      window._ledgerlyStorageListening = true;
+      window.addEventListener('storage', e => {
+        if (e.key === 'ledgerlyData' && e.newValue) {
+          try {
+            const next = JSON.parse(e.newValue);
+            data.projects = toArray(next.projects);
+            data.progressClaims = toArray(next.progressClaims);
+            data.receipts = toArray(next.receipts);
+            data.purchases = toArray(next.purchases).map(b => ({ ...b, allocations: toArray(b.allocations) }));
+            data.vendors = toArray(next.vendors);
+            if (next.vendorTrns && typeof next.vendorTrns === 'object') data.vendorTrns = next.vendorTrns;
+            if (next.expenseCategories) data.expenseCategories = toArray(next.expenseCategories);
+            if (next.company) data.company = { ...seed.company, ...next.company };
+            if (next.billingUpdatedAt) data.billingUpdatedAt = next.billingUpdatedAt;
+            render();
+          } catch (err) {}
+        }
+      });
+    }
 
     const { auth: authRef } = getFirebaseServices();
     const authGate = document.getElementById('billingAuthGate');
