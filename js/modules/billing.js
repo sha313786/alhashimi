@@ -119,6 +119,9 @@
   let page = 'Overview';
   let vatFrom = '';
   let vatTo = '';
+  let purchaseFrom = '';
+  let purchaseTo = '';
+  let purchaseVendor = '';
 
   function badge(s) {
     const cls = String(s || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
@@ -912,8 +915,36 @@
     w.document.close();
   }
 
+  function getFilteredPurchases() {
+    return data.purchases.filter(b => {
+      const d = String(b.date || '').slice(0, 10);
+      if (purchaseFrom && (!d || d < purchaseFrom)) return false;
+      if (purchaseTo && (!d || d > purchaseTo)) return false;
+      if (purchaseVendor && String(b.vendor || '').trim() !== purchaseVendor) return false;
+      return true;
+    });
+  }
+
+  function applyPurchaseFilter() {
+    purchaseFrom = document.getElementById('purchaseFilterFrom')?.value || '';
+    purchaseTo = document.getElementById('purchaseFilterTo')?.value || '';
+    purchaseVendor = document.getElementById('purchaseFilterVendor')?.value || '';
+    render();
+  }
+
+  function resetPurchaseFilter() {
+    purchaseFrom = '';
+    purchaseTo = '';
+    purchaseVendor = '';
+    render();
+  }
+
   function purchasePage() {
-    const rows = data.purchases.slice().reverse().map(b => `<tr>
+    const filtered = getFilteredPurchases();
+    const vendors = [...new Set(data.purchases.map(b => String(b.vendor || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const totalNet = filtered.reduce((n, b) => n + Number(b.net || 0), 0);
+    const totalVat = filtered.reduce((n, b) => n + Number(b.vat || 0), 0);
+    const rows = filtered.slice().reverse().map(b => `<tr>
       <td><b>${esc(b.invoiceNo)}</b></td>
       <td>${esc(b.vendor)}${b.vendorTrn ? `<div class="ledgerly-smallmuted">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
       <td>${showDate(b.date)}</td>
@@ -921,10 +952,27 @@
       <td class="num">${AED(b.net)}</td>
       <td class="num">${AED(b.vat)}</td>
       <td class="num"><b>${AED(b.net + b.vat)}</b></td>
-      <td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editPurchase('${safeId(b.id)}')">Edit</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.printPurchase('${safeId(b.id)}')">Print</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></span></td>
+      <td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editPurchase('${safeId(b.id)}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></span></td>
     </tr>`).join('');
 
+    const rangeLabel = (purchaseFrom || purchaseTo || purchaseVendor)
+      ? `${filtered.length} bills · Net ${AED(totalNet)} · VAT ${AED(totalVat)} · Total ${AED(totalNet + totalVat)}`
+      : `All ${filtered.length} bills · Total ${AED(totalNet + totalVat)}`;
+
     return `${heading('Purchase bills & costs', 'Record supplier invoices and allocate costs to projects or general overhead.', 'New purchase bill', 'LedgerlyApp.newPurchase()')}
+    <section class="ledgerly-card ledgerly-panel" style="margin-bottom:14px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;">
+        <div class="ledgerly-field" style="min-width:160px;"><label>From date</label><input type="date" id="purchaseFilterFrom" value="${esc(purchaseFrom)}"></div>
+        <div class="ledgerly-field" style="min-width:160px;"><label>To date</label><input type="date" id="purchaseFilterTo" value="${esc(purchaseTo)}"></div>
+        <div class="ledgerly-field" style="min-width:180px;"><label>Supplier</label><select id="purchaseFilterVendor"><option value="">All suppliers</option>${vendors.map(v => `<option value="${esc(v)}" ${purchaseVendor === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="ledgerly-btn primary" onclick="LedgerlyApp.applyPurchaseFilter()">Filter</button>
+          <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.resetPurchaseFilter()">Reset</button>
+          <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.printPurchaseReport()">Print filtered</button>
+        </div>
+        <span class="ledgerly-smallmuted" style="margin-left:auto;align-self:center;">${rangeLabel}</span>
+      </div>
+    </section>
     <section class="ledgerly-card ledgerly-panel">${table(['Supplier bill no.', 'Supplier', 'Date', 'Allocation', 'Net AED', 'VAT AED', 'Total AED', 'Actions'], rows)}</section>`;
   }
 
@@ -1023,116 +1071,98 @@
     if (b) newPurchase(b);
   }
 
-  function printPurchase(id) {
-    const b = data.purchases.find(x => x.id === id);
-    if (!b) return;
+  function printPurchaseReport() {
+    const filtered = getFilteredPurchases().slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    if (!filtered.length) {
+      alert('No purchase bills match the current filter.');
+      return;
+    }
     const org = data.company || seed.company;
-    const alloc = (b.allocations && b.allocations[0]) || {};
-    const proj = alloc.bucket === 'Project' ? data.projects.find(p => p.id === alloc.projectId) : null;
-    const allocLabel = proj ? `Project: ${proj.name}` : 'General Overhead';
-    const net = Number(b.net || 0);
-    const vat = Number(b.vat || 0);
-    const total = +(net + vat).toFixed(2);
     const fmt = n => Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totalNet = filtered.reduce((n, b) => n + Number(b.net || 0), 0);
+    const totalVat = filtered.reduce((n, b) => n + Number(b.vat || 0), 0);
+    const grandTotal = +(totalNet + totalVat).toFixed(2);
+    const periodLabel = (purchaseFrom || purchaseTo)
+      ? `${purchaseFrom ? showDate(purchaseFrom) : 'Start'} to ${purchaseTo ? showDate(purchaseTo) : 'Today'}`
+      : 'All dates';
 
-    const w = window.open('', '_blank', 'width=900,height=950');
-    if (!w) { alert('Please allow pop-ups to print the purchase bill.'); return; }
-    w.document.write(`<!doctype html><html><head><title>PURCHASE BILL - ${esc(b.invoiceNo || '')}</title>
+    const rowsHtml = filtered.map((b, idx) => {
+      const allocText = (b.allocations || []).map(a => `${esc(a.category)} (${a.bucket === 'Project' ? esc(data.projects.find(p => p.id === a.projectId)?.name || 'Project') : 'Overhead'})`).join(', ');
+      const net = Number(b.net || 0);
+      const vat = Number(b.vat || 0);
+      return `<tr>
+        <td class="ctr">${idx + 1}</td>
+        <td><b>${esc(b.invoiceNo || '—')}</b></td>
+        <td>${esc(b.vendor || '—')}${b.vendorTrn ? `<div class="co-meta">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
+        <td>${showDate(b.date)}</td>
+        <td>${allocText || '—'}</td>
+        <td class="num">${fmt(net)}</td>
+        <td class="num">${fmt(vat)}</td>
+        <td class="num"><b>${fmt(net + vat)}</b></td>
+      </tr>`;
+    }).join('');
+
+    const w = window.open('', '_blank', 'width=960,height=950');
+    if (!w) { alert('Please allow pop-ups to print the purchase report.'); return; }
+    w.document.write(`<!doctype html><html><head><title>PURCHASE BILLS REPORT</title>
       <style>
         *{box-sizing:border-box;}
-        body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:28px 34px;max-width:820px;margin:0 auto;font-size:12.5px;}
-        .co-box{border:1px solid #d1d5db;border-radius:8px;padding:14px 18px;background:#f9fafb;margin-bottom:14px;}
-        .co-name{font-size:18px;font-weight:800;color:#070e1e;margin-bottom:4px;}
-        .co-meta{font-size:11.5px;color:#4b5563;line-height:1.5;}
-        .doc-title{text-align:center;font-size:18px;font-weight:800;letter-spacing:0.06em;margin:10px 0 14px;color:#070e1e;}
-        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
-        .box{border:1px solid #d1d5db;border-radius:6px;padding:8px 12px;background:#fff;}
-        .box-row{display:flex;justify-content:space-between;gap:10px;align-items:center;}
-        .lbl{color:#6b7280;font-size:11.5px;}
-        .val{font-weight:700;color:#111827;font-size:12px;}
-        table.main{width:100%;border-collapse:collapse;margin-top:14px;}
-        table.main th{background:#1f2937;color:#fff;padding:8px 10px;font-size:11.5px;text-align:left;border:1px solid #1f2937;}
-        table.main td{border:1px solid #d1d5db;padding:9px 10px;font-size:12px;}
+        body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:24px 30px;max-width:900px;margin:0 auto;font-size:12px;}
+        .co-box{border:1px solid #d1d5db;border-radius:8px;padding:12px 16px;background:#f9fafb;margin-bottom:12px;}
+        .co-name{font-size:17px;font-weight:800;color:#070e1e;margin-bottom:3px;}
+        .co-meta{font-size:11px;color:#4b5563;line-height:1.45;}
+        .doc-title{text-align:center;font-size:17px;font-weight:800;letter-spacing:0.06em;margin:8px 0 12px;color:#070e1e;}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+        .box{border:1px solid #d1d5db;border-radius:6px;padding:7px 11px;background:#fff;display:flex;justify-content:space-between;gap:10px;}
+        .lbl{color:#6b7280;font-size:11px;}
+        .val{font-weight:700;color:#111827;font-size:11.5px;}
+        table.main{width:100%;border-collapse:collapse;margin-top:10px;}
+        table.main th{background:#1f2937;color:#fff;padding:7px 8px;font-size:11px;text-align:left;border:1px solid #1f2937;}
+        table.main td{border:1px solid #d1d5db;padding:7px 8px;font-size:11.5px;vertical-align:top;}
+        table.main tr.tot td{background:#f3f4f6;font-weight:800;}
         .num{text-align:right;font-variant-numeric:tabular-nums;}
         .ctr{text-align:center;}
-        .sum-wrap{display:flex;justify-content:flex-end;margin-top:12px;}
-        table.sum{width:54%;border-collapse:collapse;}
-        table.sum td{border:1px solid #d1d5db;padding:6px 10px;font-size:12px;}
-        table.sum tr.tot{background:#f3f4f6;font-weight:800;font-size:12.5px;}
-        .words{border:1px solid #d1d5db;border-radius:6px;padding:9px 12px;margin-top:12px;background:#f9fafb;font-size:12px;}
-        .foot{text-align:center;color:#6b7280;font-size:10.5px;margin-top:24px;padding-top:10px;border-top:1px solid #e5e7eb;}
+        .foot{text-align:center;color:#6b7280;font-size:10px;margin-top:18px;padding-top:8px;border-top:1px solid #e5e7eb;}
         @page{size:A4;margin:10mm;}
-        @media print{
-          body{padding:0;font-size:11.5px;}
-          .co-box{padding:10px 14px;margin-bottom:8px;}
-          .doc-title{margin:6px 0 8px;font-size:16px;}
-          .grid2{gap:6px;margin-bottom:6px;}
-          .box{padding:6px 10px;}
-          table.main{margin-top:8px;}
-          table.main th,table.main td{padding:6px 8px;}
-          .sum-wrap{margin-top:8px;}
-          table.sum td{padding:4px 8px;}
-          .words{padding:6px 10px;margin-top:8px;}
-          .foot{margin-top:10px;padding-top:6px;}
-          .no-print{display:none;}
-        }
+        @media print{body{padding:0;font-size:11px;} .no-print{display:none;}}
       </style></head><body>
       <div class="co-box" style="display:flex;align-items:center;gap:14px;">
-        ${safeImg(org.logo) ? `<img src="${safeImg(org.logo)}" alt="Logo" style="max-width:110px;max-height:58px;object-fit:contain;">` : ''}
+        ${safeImg(org.logo) ? `<img src="${safeImg(org.logo)}" alt="Logo" style="max-width:100px;max-height:54px;object-fit:contain;">` : ''}
         <div>
           <div class="co-name">${esc(org.name)}</div>
           <div class="co-meta">${esc(org.email || 'info@alhashimillc.com')}${org.address ? ' &middot; ' + esc(org.address) : ''}${org.phone ? ' &middot; ' + esc(org.phone) : ''}<br><b>TRN:</b> ${esc(org.trn || '—')}</div>
         </div>
       </div>
-      <div class="doc-title">PURCHASE BILL</div>
+      <div class="doc-title">PURCHASE BILLS SUMMARY</div>
       <div class="grid2">
-        <div class="box box-row"><span class="lbl">Supplier bill no.</span><span class="val">${esc(b.invoiceNo || '—')}</span></div>
-        <div class="box box-row"><span class="lbl">Bill date</span><span class="val">${showDate(b.date)}</span></div>
-      </div>
-      <div class="grid2">
-        <div class="box box-row"><span class="lbl">Supplier / shop</span><span class="val">${esc(b.vendor || '—')}</span></div>
-        <div class="box box-row"><span class="lbl">Supplier TRN</span><span class="val">${esc(b.vendorTrn || '—')}</span></div>
-      </div>
-      <div class="grid2">
-        <div class="box box-row"><span class="lbl">Category</span><span class="val">${esc(alloc.category || '—')}</span></div>
-        <div class="box box-row"><span class="lbl">Allocated to</span><span class="val">${esc(allocLabel)}</span></div>
+        <div class="box"><span class="lbl">Period</span><span class="val">${periodLabel}</span></div>
+        <div class="box"><span class="lbl">Supplier filter</span><span class="val">${esc(purchaseVendor || 'All suppliers')} (${filtered.length} bills)</span></div>
       </div>
       <table class="main">
         <thead>
           <tr>
-            <th class="ctr" style="width:42px;">No.</th>
-            <th>Description</th>
-            <th style="width:140px;">Category</th>
-            <th class="num" style="width:110px;">Net AED</th>
-            <th class="num" style="width:100px;">VAT AED</th>
-            <th class="num" style="width:115px;">Total AED</th>
+            <th class="ctr" style="width:36px;">No.</th>
+            <th style="width:95px;">Bill no.</th>
+            <th>Supplier &amp; TRN</th>
+            <th style="width:82px;">Date</th>
+            <th>Allocation</th>
+            <th class="num" style="width:90px;">Net AED</th>
+            <th class="num" style="width:80px;">VAT AED</th>
+            <th class="num" style="width:95px;">Total AED</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td class="ctr">1</td>
-            <td>${esc(alloc.description || 'Supplier purchase / site expense')}</td>
-            <td>${esc(alloc.category || '—')}</td>
-            <td class="num">${fmt(net)}</td>
-            <td class="num">${fmt(vat)}</td>
-            <td class="num">${fmt(total)}</td>
+          ${rowsHtml}
+          <tr class="tot">
+            <td colspan="5" style="text-align:right;">TOTAL</td>
+            <td class="num">${fmt(totalNet)}</td>
+            <td class="num">${fmt(totalVat)}</td>
+            <td class="num">${fmt(grandTotal)}</td>
           </tr>
         </tbody>
       </table>
-      <div class="sum-wrap">
-        <table class="sum">
-          <tr><td>Net Amount (excl. VAT)</td><td class="ctr" style="width:48px;">AED</td><td class="num">${fmt(net)}</td></tr>
-          <tr><td>Input VAT</td><td class="ctr">AED</td><td class="num">${fmt(vat)}</td></tr>
-          <tr class="tot"><td>TOTAL AMOUNT</td><td class="ctr">AED</td><td class="num">${fmt(total)}</td></tr>
-        </table>
-      </div>
-      <div class="words"><b>Amount in words:</b> ${esc(amountInWords(total))}</div>
-      ${(safeImg(org.stamp) || safeImg(org.signature)) ? `<div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:24px;margin-top:18px;padding:0 8px;">
-        ${safeImg(org.stamp) ? `<img src="${safeImg(org.stamp)}" alt="Stamp" style="max-width:155px;max-height:110px;object-fit:contain;">` : ''}
-        ${safeImg(org.signature) ? `<div style="text-align:right;"><img src="${safeImg(org.signature)}" alt="Signature" style="max-width:140px;max-height:65px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div></div>` : ''}
-      </div>` : ''}
-      <div class="foot">NB: This is an electronically generated purchase voucher.</div>
-      <div class="no-print" style="margin-top:20px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
+      <div class="foot">Generated on ${showDate(iso(new Date()))} &middot; ${esc(org.name)}</div>
+      <div class="no-print" style="margin-top:16px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
       </body></html>`);
     w.document.close();
   }
@@ -1199,6 +1229,7 @@
         <div style="display:flex;gap:8px;align-items:center;">
           <button type="button" class="ledgerly-btn primary" onclick="LedgerlyApp.applyVatFilter()">Filter</button>
           <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.resetVatFilter()">Reset</button>
+          <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.printVatReport()">Print filtered</button>
         </div>
         <span class="ledgerly-smallmuted" style="margin-left:auto;align-self:center;">${rangeLabel}</span>
       </div>
@@ -1216,6 +1247,116 @@
       <div class="ledgerly-panelhead"><h3>Input VAT by Purchase Bill</h3><span class="ledgerly-smallmuted">Supplier-wise VAT breakdown</span></div>
       ${table(['Supplier Bill No.', 'Date', 'Supplier', 'Net AED', 'VAT AED', 'Total AED'], inRows)}
     </section>`;
+  }
+
+  function printVatReport() {
+    const inRange = rawDate => {
+      const d = String(rawDate || '').slice(0, 10);
+      if (vatFrom && (!d || d < vatFrom)) return false;
+      if (vatTo && (!d || d > vatTo)) return false;
+      return true;
+    };
+    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo && inRange(c.taxDate || c.date));
+    const purchases = data.purchases.filter(b => inRange(b.date));
+    const outBeforeVat = taxBills.reduce((n, c) => n + Number(c.netBeforeVat || 0), 0);
+    const outVat = taxBills.reduce((n, c) => n + Number(c.vat || 0), 0);
+    const outTotal = taxBills.reduce((n, c) => n + Number(c.netPayable || 0), 0);
+    const inNet = purchases.reduce((n, b) => n + Number(b.net || 0), 0);
+    const inVat = purchases.reduce((n, b) => n + Number(b.vat || 0), 0);
+    const inTotal = inNet + inVat;
+    const netVat = outVat - inVat;
+
+    const org = data.company || seed.company;
+    const fmt = n => Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const periodLabel = (vatFrom || vatTo)
+      ? `${vatFrom ? showDate(vatFrom) : 'Start'} to ${vatTo ? showDate(vatTo) : 'Today'}`
+      : 'All dates';
+
+    const outRowsHtml = taxBills.length ? taxBills.map(c => {
+      const p = data.projects.find(x => x.id === c.projectId) || {};
+      return `<tr>
+        <td><b>${esc(c.taxInvoiceNo)}</b><div class="co-meta">${esc(c.proformaNo || '')}</div></td>
+        <td>${showDate(c.taxDate || c.date)}</td>
+        <td>${esc(p.name || '—')}</td>
+        <td>${esc(p.client || '—')}</td>
+        <td class="num">${fmt(c.netBeforeVat || 0)}</td>
+        <td class="ctr">${esc(c.vatRate ?? p.vatRate ?? data.taxRate ?? 5)}%</td>
+        <td class="num"><b>${fmt(c.vat || 0)}</b></td>
+        <td class="num">${fmt(c.netPayable || 0)}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="8" class="ctr" style="color:#6b7280;">No tax invoices in this period</td></tr>`;
+
+    const inRowsHtml = purchases.length ? purchases.map(b => `<tr>
+      <td><b>${esc(b.invoiceNo || '—')}</b></td>
+      <td>${showDate(b.date)}</td>
+      <td>${esc(b.vendor || '—')}${b.vendorTrn ? `<div class="co-meta">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
+      <td class="num">${fmt(b.net || 0)}</td>
+      <td class="num"><b>${fmt(b.vat || 0)}</b></td>
+      <td class="num">${fmt((b.net || 0) + (b.vat || 0))}</td>
+    </tr>`).join('') : `<tr><td colspan="6" class="ctr" style="color:#6b7280;">No purchase bills in this period</td></tr>`;
+
+    const w = window.open('', '_blank', 'width=960,height=950');
+    if (!w) { alert('Please allow pop-ups to print the VAT summary.'); return; }
+    w.document.write(`<!doctype html><html><head><title>VAT SUMMARY REPORT</title>
+      <style>
+        *{box-sizing:border-box;}
+        body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:24px 30px;max-width:900px;margin:0 auto;font-size:12px;}
+        .co-box{border:1px solid #d1d5db;border-radius:8px;padding:12px 16px;background:#f9fafb;margin-bottom:12px;}
+        .co-name{font-size:17px;font-weight:800;color:#070e1e;margin-bottom:3px;}
+        .co-meta{font-size:11px;color:#4b5563;line-height:1.45;}
+        .doc-title{text-align:center;font-size:17px;font-weight:800;letter-spacing:0.06em;margin:8px 0 12px;color:#070e1e;}
+        .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+        .box{border:1px solid #d1d5db;border-radius:6px;padding:8px 11px;background:#fff;}
+        .lbl{color:#6b7280;font-size:11px;display:block;margin-bottom:2px;}
+        .val{font-weight:800;color:#111827;font-size:13.5px;}
+        h3{font-size:13px;margin:14px 0 6px;color:#070e1e;}
+        table.main{width:100%;border-collapse:collapse;}
+        table.main th{background:#1f2937;color:#fff;padding:7px 8px;font-size:11px;text-align:left;border:1px solid #1f2937;}
+        table.main td{border:1px solid #d1d5db;padding:6px 8px;font-size:11.5px;vertical-align:top;}
+        table.main tr.tot td{background:#f3f4f6;font-weight:800;}
+        .num{text-align:right;font-variant-numeric:tabular-nums;}
+        .ctr{text-align:center;}
+        .foot{text-align:center;color:#6b7280;font-size:10px;margin-top:18px;padding-top:8px;border-top:1px solid #e5e7eb;}
+        @page{size:A4;margin:10mm;}
+        @media print{body{padding:0;font-size:11px;} .no-print{display:none;}}
+      </style></head><body>
+      <div class="co-box" style="display:flex;align-items:center;gap:14px;">
+        ${safeImg(org.logo) ? `<img src="${safeImg(org.logo)}" alt="Logo" style="max-width:100px;max-height:54px;object-fit:contain;">` : ''}
+        <div>
+          <div class="co-name">${esc(org.name)}</div>
+          <div class="co-meta">${esc(org.email || 'info@alhashimillc.com')}${org.address ? ' &middot; ' + esc(org.address) : ''}${org.phone ? ' &middot; ' + esc(org.phone) : ''}<br><b>TRN:</b> ${esc(org.trn || '—')} &middot; <b>Period:</b> ${periodLabel}</div>
+        </div>
+      </div>
+      <div class="doc-title">VAT SUMMARY REPORT</div>
+      <div class="grid3">
+        <div class="box"><span class="lbl">Output VAT (${taxBills.length} invoices)</span><span class="val">AED ${fmt(outVat)}</span></div>
+        <div class="box"><span class="lbl">Input VAT (${purchases.length} bills)</span><span class="val">AED ${fmt(inVat)}</span></div>
+        <div class="box"><span class="lbl">${netVat >= 0 ? 'Net VAT Payable (Due to FTA)' : 'Net VAT Refundable'}</span><span class="val">AED ${fmt(netVat)}</span></div>
+      </div>
+      <h3>Output VAT by Tax Invoice</h3>
+      <table class="main">
+        <thead>
+          <tr><th>Tax Invoice No.</th><th>Date</th><th>Project</th><th>Client</th><th class="num">Before VAT</th><th class="ctr">VAT %</th><th class="num">VAT AED</th><th class="num">Total AED</th></tr>
+        </thead>
+        <tbody>
+          ${outRowsHtml}
+          <tr class="tot"><td colspan="4" style="text-align:right;">TOTAL OUTPUT</td><td class="num">${fmt(outBeforeVat)}</td><td></td><td class="num">${fmt(outVat)}</td><td class="num">${fmt(outTotal)}</td></tr>
+        </tbody>
+      </table>
+      <h3>Input VAT by Purchase Bill</h3>
+      <table class="main">
+        <thead>
+          <tr><th>Supplier Bill No.</th><th>Date</th><th>Supplier &amp; TRN</th><th class="num">Net AED</th><th class="num">VAT AED</th><th class="num">Total AED</th></tr>
+        </thead>
+        <tbody>
+          ${inRowsHtml}
+          <tr class="tot"><td colspan="3" style="text-align:right;">TOTAL INPUT</td><td class="num">${fmt(inNet)}</td><td class="num">${fmt(inVat)}</td><td class="num">${fmt(inTotal)}</td></tr>
+        </tbody>
+      </table>
+      <div class="foot">Generated on ${showDate(iso(new Date()))} &middot; ${esc(org.name)}</div>
+      <div class="no-print" style="margin-top:16px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
+      </body></html>`);
+    w.document.close();
   }
 
   function openCompany() {
@@ -1483,10 +1624,13 @@
       printClaim,
       newPurchase,
       editPurchase,
-      printPurchase,
       deletePurchase,
+      applyPurchaseFilter,
+      resetPurchaseFilter,
+      printPurchaseReport,
       applyVatFilter,
       resetVatFilter,
+      printVatReport,
       closeModal,
       toggleFullscreen,
       signOut
