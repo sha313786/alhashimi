@@ -117,6 +117,8 @@
   }
 
   let page = 'Overview';
+  let vatFrom = '';
+  let vatTo = '';
 
   function badge(s) {
     const cls = String(s || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
@@ -919,7 +921,7 @@
       <td class="num">${AED(b.net)}</td>
       <td class="num">${AED(b.vat)}</td>
       <td class="num"><b>${AED(b.net + b.vat)}</b></td>
-      <td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editPurchase('${safeId(b.id)}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></span></td>
+      <td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editPurchase('${safeId(b.id)}')">Edit</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.printPurchase('${safeId(b.id)}')">Print</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></span></td>
     </tr>`).join('');
 
     return `${heading('Purchase bills & costs', 'Record supplier invoices and allocate costs to projects or general overhead.', 'New purchase bill', 'LedgerlyApp.newPurchase()')}
@@ -1021,16 +1023,149 @@
     if (b) newPurchase(b);
   }
 
+  function printPurchase(id) {
+    const b = data.purchases.find(x => x.id === id);
+    if (!b) return;
+    const org = data.company || seed.company;
+    const alloc = (b.allocations && b.allocations[0]) || {};
+    const proj = alloc.bucket === 'Project' ? data.projects.find(p => p.id === alloc.projectId) : null;
+    const allocLabel = proj ? `Project: ${proj.name}` : 'General Overhead';
+    const net = Number(b.net || 0);
+    const vat = Number(b.vat || 0);
+    const total = +(net + vat).toFixed(2);
+    const fmt = n => Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const w = window.open('', '_blank', 'width=900,height=950');
+    if (!w) { alert('Please allow pop-ups to print the purchase bill.'); return; }
+    w.document.write(`<!doctype html><html><head><title>PURCHASE BILL - ${esc(b.invoiceNo || '')}</title>
+      <style>
+        *{box-sizing:border-box;}
+        body{font-family:system-ui,-apple-system,sans-serif;color:#111827;padding:28px 34px;max-width:820px;margin:0 auto;font-size:12.5px;}
+        .co-box{border:1px solid #d1d5db;border-radius:8px;padding:14px 18px;background:#f9fafb;margin-bottom:14px;}
+        .co-name{font-size:18px;font-weight:800;color:#070e1e;margin-bottom:4px;}
+        .co-meta{font-size:11.5px;color:#4b5563;line-height:1.5;}
+        .doc-title{text-align:center;font-size:18px;font-weight:800;letter-spacing:0.06em;margin:10px 0 14px;color:#070e1e;}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
+        .box{border:1px solid #d1d5db;border-radius:6px;padding:8px 12px;background:#fff;}
+        .box-row{display:flex;justify-content:space-between;gap:10px;align-items:center;}
+        .lbl{color:#6b7280;font-size:11.5px;}
+        .val{font-weight:700;color:#111827;font-size:12px;}
+        table.main{width:100%;border-collapse:collapse;margin-top:14px;}
+        table.main th{background:#1f2937;color:#fff;padding:8px 10px;font-size:11.5px;text-align:left;border:1px solid #1f2937;}
+        table.main td{border:1px solid #d1d5db;padding:9px 10px;font-size:12px;}
+        .num{text-align:right;font-variant-numeric:tabular-nums;}
+        .ctr{text-align:center;}
+        .sum-wrap{display:flex;justify-content:flex-end;margin-top:12px;}
+        table.sum{width:54%;border-collapse:collapse;}
+        table.sum td{border:1px solid #d1d5db;padding:6px 10px;font-size:12px;}
+        table.sum tr.tot{background:#f3f4f6;font-weight:800;font-size:12.5px;}
+        .words{border:1px solid #d1d5db;border-radius:6px;padding:9px 12px;margin-top:12px;background:#f9fafb;font-size:12px;}
+        .foot{text-align:center;color:#6b7280;font-size:10.5px;margin-top:24px;padding-top:10px;border-top:1px solid #e5e7eb;}
+        @page{size:A4;margin:10mm;}
+        @media print{
+          body{padding:0;font-size:11.5px;}
+          .co-box{padding:10px 14px;margin-bottom:8px;}
+          .doc-title{margin:6px 0 8px;font-size:16px;}
+          .grid2{gap:6px;margin-bottom:6px;}
+          .box{padding:6px 10px;}
+          table.main{margin-top:8px;}
+          table.main th,table.main td{padding:6px 8px;}
+          .sum-wrap{margin-top:8px;}
+          table.sum td{padding:4px 8px;}
+          .words{padding:6px 10px;margin-top:8px;}
+          .foot{margin-top:10px;padding-top:6px;}
+          .no-print{display:none;}
+        }
+      </style></head><body>
+      <div class="co-box" style="display:flex;align-items:center;gap:14px;">
+        ${safeImg(org.logo) ? `<img src="${safeImg(org.logo)}" alt="Logo" style="max-width:110px;max-height:58px;object-fit:contain;">` : ''}
+        <div>
+          <div class="co-name">${esc(org.name)}</div>
+          <div class="co-meta">${esc(org.email || 'info@alhashimillc.com')}${org.address ? ' &middot; ' + esc(org.address) : ''}${org.phone ? ' &middot; ' + esc(org.phone) : ''}<br><b>TRN:</b> ${esc(org.trn || '—')}</div>
+        </div>
+      </div>
+      <div class="doc-title">PURCHASE BILL</div>
+      <div class="grid2">
+        <div class="box box-row"><span class="lbl">Supplier bill no.</span><span class="val">${esc(b.invoiceNo || '—')}</span></div>
+        <div class="box box-row"><span class="lbl">Bill date</span><span class="val">${showDate(b.date)}</span></div>
+      </div>
+      <div class="grid2">
+        <div class="box box-row"><span class="lbl">Supplier / shop</span><span class="val">${esc(b.vendor || '—')}</span></div>
+        <div class="box box-row"><span class="lbl">Supplier TRN</span><span class="val">${esc(b.vendorTrn || '—')}</span></div>
+      </div>
+      <div class="grid2">
+        <div class="box box-row"><span class="lbl">Category</span><span class="val">${esc(alloc.category || '—')}</span></div>
+        <div class="box box-row"><span class="lbl">Allocated to</span><span class="val">${esc(allocLabel)}</span></div>
+      </div>
+      <table class="main">
+        <thead>
+          <tr>
+            <th class="ctr" style="width:42px;">No.</th>
+            <th>Description</th>
+            <th style="width:140px;">Category</th>
+            <th class="num" style="width:110px;">Net AED</th>
+            <th class="num" style="width:100px;">VAT AED</th>
+            <th class="num" style="width:115px;">Total AED</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="ctr">1</td>
+            <td>${esc(alloc.description || 'Supplier purchase / site expense')}</td>
+            <td>${esc(alloc.category || '—')}</td>
+            <td class="num">${fmt(net)}</td>
+            <td class="num">${fmt(vat)}</td>
+            <td class="num">${fmt(total)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="sum-wrap">
+        <table class="sum">
+          <tr><td>Net Amount (excl. VAT)</td><td class="ctr" style="width:48px;">AED</td><td class="num">${fmt(net)}</td></tr>
+          <tr><td>Input VAT</td><td class="ctr">AED</td><td class="num">${fmt(vat)}</td></tr>
+          <tr class="tot"><td>TOTAL AMOUNT</td><td class="ctr">AED</td><td class="num">${fmt(total)}</td></tr>
+        </table>
+      </div>
+      <div class="words"><b>Amount in words:</b> ${esc(amountInWords(total))}</div>
+      ${(safeImg(org.stamp) || safeImg(org.signature)) ? `<div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:24px;margin-top:18px;padding:0 8px;">
+        ${safeImg(org.stamp) ? `<img src="${safeImg(org.stamp)}" alt="Stamp" style="max-width:155px;max-height:110px;object-fit:contain;">` : ''}
+        ${safeImg(org.signature) ? `<div style="text-align:right;"><img src="${safeImg(org.signature)}" alt="Signature" style="max-width:140px;max-height:65px;object-fit:contain;"><div style="font-size:10.5px;color:#4b5563;margin-top:2px;">Authorized Signatory</div></div>` : ''}
+      </div>` : ''}
+      <div class="foot">NB: This is an electronically generated purchase voucher.</div>
+      <div class="no-print" style="margin-top:20px;text-align:right;"><button onclick="window.print()" style="padding:8px 18px;background:#070e1e;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">Print / Save PDF</button></div>
+      </body></html>`);
+    w.document.close();
+  }
+
   function deletePurchase(id) {
     if (!confirm('Delete this purchase bill?')) return;
     data.purchases = data.purchases.filter(b => b.id !== id);
     save(); render();
   }
 
+  function applyVatFilter() {
+    vatFrom = document.getElementById('vatFilterFrom')?.value || '';
+    vatTo = document.getElementById('vatFilterTo')?.value || '';
+    render();
+  }
+
+  function resetVatFilter() {
+    vatFrom = '';
+    vatTo = '';
+    render();
+  }
+
   function vatSummary() {
-    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo);
+    const inRange = rawDate => {
+      const d = String(rawDate || '').slice(0, 10);
+      if (vatFrom && (!d || d < vatFrom)) return false;
+      if (vatTo && (!d || d > vatTo)) return false;
+      return true;
+    };
+    const taxBills = data.progressClaims.filter(c => c.taxInvoiceNo && inRange(c.taxDate || c.date));
+    const purchases = data.purchases.filter(b => inRange(b.date));
     const outVat = taxBills.reduce((n, c) => n + (c.vat || 0), 0);
-    const inVat = data.purchases.reduce((n, b) => n + (b.vat || 0), 0);
+    const inVat = purchases.reduce((n, b) => n + (b.vat || 0), 0);
     const netVat = outVat - inVat;
     const outRows = taxBills.map(c => {
       const p = data.projects.find(x => x.id === c.projectId) || {};
@@ -1045,7 +1180,7 @@
         <td class="num">${AED(c.netPayable || 0)}</td>
       </tr>`;
     }).join('');
-    const inRows = data.purchases.map(b => `<tr>
+    const inRows = purchases.map(b => `<tr>
       <td><b>${esc(b.invoiceNo)}</b></td>
       <td>${showDate(b.date)}</td>
       <td>${esc(b.vendor)}${b.vendorTrn ? `<div class="ledgerly-smallmuted">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
@@ -1053,10 +1188,24 @@
       <td class="num"><b>${AED(b.vat)}</b></td>
       <td class="num">${AED(b.net + b.vat)}</td>
     </tr>`).join('');
+    const rangeLabel = (vatFrom || vatTo)
+      ? `Filtered: ${vatFrom ? showDate(vatFrom) : 'Start'} to ${vatTo ? showDate(vatTo) : 'Today'}`
+      : 'All dates';
     return `${heading('VAT summary', 'UAE 5% VAT collected on tax invoices vs. input VAT on purchases.')}
+    <section class="ledgerly-card ledgerly-panel" style="margin-bottom:14px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;">
+        <div class="ledgerly-field" style="min-width:170px;"><label>From date</label><input type="date" id="vatFilterFrom" value="${esc(vatFrom)}"></div>
+        <div class="ledgerly-field" style="min-width:170px;"><label>To date</label><input type="date" id="vatFilterTo" value="${esc(vatTo)}"></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="ledgerly-btn primary" onclick="LedgerlyApp.applyVatFilter()">Filter</button>
+          <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.resetVatFilter()">Reset</button>
+        </div>
+        <span class="ledgerly-smallmuted" style="margin-left:auto;align-self:center;">${rangeLabel}</span>
+      </div>
+    </section>
     <div class="ledgerly-stats">
       <div class="ledgerly-card"><div class="ledgerly-stathead">Output VAT (Sales)</div><div class="value">${AED(outVat)}</div><div class="trend">On ${taxBills.length} issued tax invoices</div></div>
-      <div class="ledgerly-card"><div class="ledgerly-stathead">Input VAT (Purchases)</div><div class="value">${AED(inVat)}</div><div class="trend">Recoverable on ${data.purchases.length} bills</div></div>
+      <div class="ledgerly-card"><div class="ledgerly-stathead">Input VAT (Purchases)</div><div class="value">${AED(inVat)}</div><div class="trend">Recoverable on ${purchases.length} bills</div></div>
       <div class="ledgerly-card"><div class="ledgerly-stathead">Net VAT Payable</div><div class="value">${AED(netVat)}</div><div class="trend">${netVat >= 0 ? 'Due to FTA' : 'Refundable'}</div></div>
     </div>
     <section class="ledgerly-card ledgerly-panel" style="margin-bottom:14px;">
@@ -1334,7 +1483,10 @@
       printClaim,
       newPurchase,
       editPurchase,
+      printPurchase,
       deletePurchase,
+      applyVatFilter,
+      resetVatFilter,
       closeModal,
       toggleFullscreen,
       signOut
