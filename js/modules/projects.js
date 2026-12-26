@@ -349,12 +349,10 @@ function initProjectPortfolio() {
   const tabAddBtn = document.getElementById('adminTabAddBtn');
   const tabManageBtn = document.getElementById('adminTabManageBtn');
   const tabLeadsBtn = document.getElementById('adminTabLeadsBtn');
-  const tabBillingBtn = document.getElementById('adminTabBillingBtn');
   const tabRolesBtn = document.getElementById('adminTabRolesBtn');
   const panelAdd = document.getElementById('adminPanelAdd');
   const panelManage = document.getElementById('adminPanelManage');
   const panelLeads = document.getElementById('adminPanelLeads');
-  const panelBilling = document.getElementById('adminPanelBilling');
   const panelRoles = document.getElementById('adminPanelRoles');
   const adminRoleForm = document.getElementById('adminRoleForm');
   const roleUserEmail = document.getElementById('roleUserEmail');
@@ -365,7 +363,6 @@ function initProjectPortfolio() {
   const rolePermAdd = document.getElementById('rolePermAdd');
   const rolePermManage = document.getElementById('rolePermManage');
   const rolePermLeads = document.getElementById('rolePermLeads');
-  const rolePermBilling = document.getElementById('rolePermBilling');
   const rolePermRoles = document.getElementById('rolePermRoles');
   const clearRoleFormBtn = document.getElementById('clearRoleFormBtn');
   const adminRolesList = document.getElementById('adminRolesList');
@@ -568,10 +565,9 @@ function initProjectPortfolio() {
   // Firebase Authentication & Role-Based Website Access
   const PRIMARY_ADMINS = ['info@alhashimill.com', 'info@alhashimillc.com'];
   const WEBSITE_ROLE_PRESETS = {
-    'Project Manager': { add: true, manage: true, leads: false, billing: false, roles: false },
-    'Sales / Leads': { add: false, manage: false, leads: true, billing: false, roles: false },
-    'Accountant': { add: false, manage: false, leads: false, billing: true, roles: false },
-    'Full Admin': { add: true, manage: true, leads: true, billing: true, roles: true }
+    'Project Manager': { add: true, manage: true, leads: false, roles: false },
+    'Sales / Leads': { add: false, manage: false, leads: true, roles: false },
+    'Full Admin': { add: true, manage: true, leads: true, roles: true }
   };
   let currentAdminEmail = '';
   let currentAdminPerms = null;
@@ -591,15 +587,10 @@ function initProjectPortfolio() {
     if (tabAddBtn) tabAddBtn.style.display = hasWebsitePerm('add') ? '' : 'none';
     if (tabManageBtn) tabManageBtn.style.display = hasWebsitePerm('manage') ? '' : 'none';
     if (tabLeadsBtn) tabLeadsBtn.style.display = hasWebsitePerm('leads') ? '' : 'none';
-    if (tabBillingBtn) tabBillingBtn.style.display = hasWebsitePerm('billing') ? '' : 'none';
     if (tabRolesBtn) tabRolesBtn.style.display = hasWebsitePerm('roles') ? '' : 'none';
 
-    const firstAllowed = ['add', 'manage', 'leads', 'roles', 'billing'].find(t => hasWebsitePerm(t));
-    if (firstAllowed && firstAllowed !== 'billing') {
-      switchAdminTab(firstAllowed);
-    } else {
-      switchAdminTab(firstAllowed || 'add');
-    }
+    const firstAllowed = ['add', 'manage', 'leads', 'roles'].find(t => hasWebsitePerm(t));
+    switchAdminTab(firstAllowed || 'add');
   }
 
   function initRolesListener() {
@@ -626,7 +617,6 @@ function initProjectPortfolio() {
         p.add ? 'Include Project' : '',
         p.manage ? 'Manage Projects' : '',
         p.leads ? 'Inquiries' : '',
-        p.billing ? 'Billing' : '',
         p.roles ? 'Admin & Roles' : ''
       ].filter(Boolean).join(', ') || 'None';
       const statusColor = u.active !== false ? '#4ade80' : '#f87171';
@@ -656,7 +646,6 @@ function initProjectPortfolio() {
         if (rolePermAdd) rolePermAdd.checked = Boolean(p.add);
         if (rolePermManage) rolePermManage.checked = Boolean(p.manage);
         if (rolePermLeads) rolePermLeads.checked = Boolean(p.leads);
-        if (rolePermBilling) rolePermBilling.checked = Boolean(p.billing);
         if (rolePermRoles) rolePermRoles.checked = Boolean(p.roles);
       });
     });
@@ -682,7 +671,6 @@ function initProjectPortfolio() {
       if (rolePermAdd) rolePermAdd.checked = preset.add;
       if (rolePermManage) rolePermManage.checked = preset.manage;
       if (rolePermLeads) rolePermLeads.checked = preset.leads;
-      if (rolePermBilling) rolePermBilling.checked = preset.billing;
       if (rolePermRoles) rolePermRoles.checked = preset.roles;
     });
   }
@@ -733,7 +721,6 @@ function initProjectPortfolio() {
           add: Boolean(rolePermAdd?.checked),
           manage: Boolean(rolePermManage?.checked),
           leads: Boolean(rolePermLeads?.checked),
-          billing: Boolean(rolePermBilling?.checked),
           roles: Boolean(rolePermRoles?.checked)
         },
         updatedAt: new Date().toISOString()
@@ -867,13 +854,11 @@ function initProjectPortfolio() {
     if (tabAddBtn) tabAddBtn.classList.remove('active');
     if (tabManageBtn) tabManageBtn.classList.remove('active');
     if (tabLeadsBtn) tabLeadsBtn.classList.remove('active');
-    if (tabBillingBtn) tabBillingBtn.classList.remove('active');
     if (tabRolesBtn) tabRolesBtn.classList.remove('active');
 
     if (panelAdd) panelAdd.style.display = 'none';
     if (panelManage) panelManage.style.display = 'none';
     if (panelLeads) panelLeads.style.display = 'none';
-    if (panelBilling) panelBilling.style.display = 'none';
     if (panelRoles) panelRoles.style.display = 'none';
 
     if (tabName === 'add') {
@@ -892,12 +877,6 @@ function initProjectPortfolio() {
       if (tabRolesBtn) tabRolesBtn.classList.add('active');
       if (panelRoles) panelRoles.style.display = 'block';
       renderRolesList();
-    } else if (tabName === 'billing') {
-      if (tabBillingBtn) tabBillingBtn.classList.add('active');
-      if (panelBilling) panelBilling.style.display = 'block';
-      if (window.LedgerlyApp && typeof window.LedgerlyApp.init === 'function') {
-        window.LedgerlyApp.init();
-      }
     }
   }
 
@@ -905,11 +884,6 @@ function initProjectPortfolio() {
   if (tabManageBtn) tabManageBtn.addEventListener('click', () => switchAdminTab('manage'));
   if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => switchAdminTab('leads'));
   if (tabRolesBtn) tabRolesBtn.addEventListener('click', () => switchAdminTab('roles'));
-  if (tabBillingBtn) tabBillingBtn.addEventListener('click', () => {
-    if (!hasWebsitePerm('billing')) return;
-    const target = location.protocol === 'file:' ? 'billing.html' : 'billing';
-    window.open(target, '_blank', 'noopener');
-  });
 
   // Smart Canvas Image Resizer & Compressor (keeps uploads fast and under cloud limits)
   function compressImage(file, maxWidth = 1200, quality = 0.8) {

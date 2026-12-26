@@ -1787,7 +1787,6 @@
           <button class="admin-tab-btn active" id="adminTabAddBtn" type="button">➕ Include New Project</button>
           <button class="admin-tab-btn" id="adminTabManageBtn" type="button">📁 Manage Active Projects (<span id="adminActiveCount">6</span>)</button>
           <button class="admin-tab-btn" id="adminTabLeadsBtn" type="button">📩 Received Inquiries (<span id="adminLeadsCount" style="color:var(--gold-light); font-weight:800;">0</span>)</button>
-          <button class="admin-tab-btn" id="adminTabBillingBtn" type="button">💰 Billing &amp; Accounting</button>
           <button class="admin-tab-btn" id="adminTabRolesBtn" type="button" style="display:none;">🛡️ Admin &amp; Roles</button>
         </div>
 
@@ -1952,57 +1951,7 @@
           </div>
         </div>
 
-        <!-- Tab 4: Project Billing & Accounting (Ledgerly) -->
-        <div id="adminPanelBilling" class="admin-panel" style="display:none;">
-          <div class="ledgerly-root" id="ledgerlyRoot">
-            <aside class="ledgerly-sidebar">
-              <div class="ledgerly-brand">
-                <div class="ledgerly-logo">AH</div>
-                <div class="ledgerly-brandname">Al Hashimi<span>Billing &amp; Accounts</span></div>
-              </div>
-              <nav class="ledgerly-nav" id="ledgerlyNav">
-                <div class="ledgerly-navlabel">Project billing</div>
-                <button type="button" class="active" data-page="Overview"><span class="ico">▦</span><span class="label">Overview</span></button>
-                <button type="button" data-page="Projects"><span class="ico">⌂</span><span class="label">Projects &amp; sites</span></button>
-                <button type="button" data-page="Progress bills"><span class="ico">▤</span><span class="label">Progress bills</span></button>
-                <div class="ledgerly-navlabel">Costs &amp; tax</div>
-                <button type="button" data-page="Purchases"><span class="ico">↙</span><span class="label">Purchase bills</span></button>
-                <button type="button" data-page="VAT Summary"><span class="ico">٪</span><span class="label">VAT summary</span></button>
-                <div class="ledgerly-navlabel">Setup</div>
-                <button type="button" data-page="Company"><span class="ico">⚙</span><span class="label">Company &amp; print</span></button>
-              </nav>
-              <div class="ledgerly-sidebottom">
-                <div class="ledgerly-org">
-                  <div class="ledgerly-orgicon">AH</div>
-                  <div class="ledgerly-orgtext">
-                    <b id="ledgerlySideOrgName">Al Hashimi Electrical</b>
-                    <small>UAE &middot; AED</small>
-                  </div>
-                </div>
-              </div>
-            </aside>
-            <main class="ledgerly-main">
-              <header class="ledgerly-top">
-                <div class="ledgerly-crumb" id="ledgerlyCrumb">Project billing / <b>Overview</b></div>
-                <div class="ledgerly-topright">
-                  <span class="ledgerly-period">UAE &middot; AED</span>
-                  <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.exportData()">⇩ Export</button>
-                  <button type="button" class="ledgerly-btn" id="ledgerlyFullscreenBtn" onclick="LedgerlyApp.toggleFullscreen()">⛶ Fullscreen</button>
-                </div>
-              </header>
-              <div class="ledgerly-content" id="ledgerlyContent"></div>
-            </main>
-          </div>
-          <div class="ledgerly-modal" id="ledgerlyModal">
-            <div class="ledgerly-dialog">
-              <h2 id="ledgerlyMtitle"></h2>
-              <p id="ledgerlyMdesc"></p>
-              <form id="ledgerlyMform"></form>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tab 5: Admin & Role-Based Access -->
+        <!-- Tab 4: Admin & Role-Based Access -->
         <div id="adminPanelRoles" class="admin-panel" style="display:none;">
           <div style="margin-bottom:14px;">
             <h4 style="margin:0; color:#fff; font-size:1.05rem; font-weight:700;">Website Admin &amp; Role-Based Access</h4>
@@ -2026,8 +1975,7 @@
               <select id="rolePresetSelect" class="admin-select">
                 <option value="Project Manager">Project Manager (Add &amp; Manage Projects)</option>
                 <option value="Sales / Leads">Sales / Leads (Received Inquiries)</option>
-                <option value="Accountant">Accountant (Billing &amp; Accounting)</option>
-                <option value="Full Admin">Full Admin (All Modules)</option>
+                <option value="Full Admin">Full Admin (All Website Modules)</option>
                 <option value="Custom">Custom</option>
               </select>
             </div>
@@ -2044,7 +1992,6 @@
                 <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermAdd" checked> ➕ Include New Project</label>
                 <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermManage" checked> 📁 Manage Active Projects</label>
                 <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermLeads"> 📩 Received Inquiries</label>
-                <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermBilling"> 💰 Billing &amp; Accounting</label>
                 <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermRoles"> 🛡️ Admin &amp; Roles</label>
               </div>
             </div>
@@ -2192,12 +2139,11 @@
   <script src="js/modules/i18n.js?v=6.4"></script>
   <script src="js/modules/clock.js?v=6.4"></script>
   <script src="js/modules/calculator.js?v=6.4"></script>
-  <script src="js/modules/projects.js?v=11.3"></script>
+  <script src="js/modules/projects.js?v=11.4"></script>
   <script src="js/modules/credentials.js?v=6.4"></script>
   <script src="js/modules/partners.js?v=6.4"></script>
   <script src="js/modules/rfq.js?v=6.5"></script>
   <script src="js/modules/ui.js?v=9.0"></script>
-  <script src="js/modules/billing.js?v=6.6"></script>
 
   <!-- Main Application Coordinator -->
   <script src="js/main.js?v=8.9"></script>
