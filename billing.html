@@ -78,6 +78,7 @@
         <button type="button" data-page="VAT Summary"><span class="ico">٪</span><span class="label">VAT summary</span></button>
         <div class="ledgerly-navlabel">Setup</div>
         <button type="button" data-page="Company"><span class="ico">⚙</span><span class="label">Company &amp; print</span></button>
+        <button type="button" data-page="Admin" id="ledgerlyNavAdmin" style="display:none;"><span class="ico">🛡</span><span class="label">Admin &amp; roles</span></button>
       </nav>
       <div class="ledgerly-sidebottom">
         <div class="ledgerly-org">
@@ -117,7 +118,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
   <script src="js/config/firebase.js?v=11.0"></script>
-  <script src="js/modules/billing.js?v=12.4"></script>
+  <script src="js/modules/billing.js?v=12.6"></script>
   <script>
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => LedgerlyApp.init());

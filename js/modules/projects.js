@@ -350,10 +350,25 @@ function initProjectPortfolio() {
   const tabManageBtn = document.getElementById('adminTabManageBtn');
   const tabLeadsBtn = document.getElementById('adminTabLeadsBtn');
   const tabBillingBtn = document.getElementById('adminTabBillingBtn');
+  const tabRolesBtn = document.getElementById('adminTabRolesBtn');
   const panelAdd = document.getElementById('adminPanelAdd');
   const panelManage = document.getElementById('adminPanelManage');
   const panelLeads = document.getElementById('adminPanelLeads');
   const panelBilling = document.getElementById('adminPanelBilling');
+  const panelRoles = document.getElementById('adminPanelRoles');
+  const adminRoleForm = document.getElementById('adminRoleForm');
+  const roleUserEmail = document.getElementById('roleUserEmail');
+  const roleUserPassword = document.getElementById('roleUserPassword');
+  const roleUserName = document.getElementById('roleUserName');
+  const rolePresetSelect = document.getElementById('rolePresetSelect');
+  const roleUserActive = document.getElementById('roleUserActive');
+  const rolePermAdd = document.getElementById('rolePermAdd');
+  const rolePermManage = document.getElementById('rolePermManage');
+  const rolePermLeads = document.getElementById('rolePermLeads');
+  const rolePermBilling = document.getElementById('rolePermBilling');
+  const rolePermRoles = document.getElementById('rolePermRoles');
+  const clearRoleFormBtn = document.getElementById('clearRoleFormBtn');
+  const adminRolesList = document.getElementById('adminRolesList');
   const adminLeadsCount = document.getElementById('adminLeadsCount');
   const adminLeadsList = document.getElementById('adminLeadsList');
   const clearLeadsBtn = document.getElementById('clearLeadsBtn');
@@ -550,8 +565,216 @@ function initProjectPortfolio() {
     });
   }
 
-  // Firebase Authentication Sign-In / Sign-Out
-  function showAdminAuthenticated(user) {
+  // Firebase Authentication & Role-Based Website Access
+  const PRIMARY_ADMINS = ['info@alhashimill.com', 'info@alhashimillc.com'];
+  const WEBSITE_ROLE_PRESETS = {
+    'Project Manager': { add: true, manage: true, leads: false, billing: false, roles: false },
+    'Sales / Leads': { add: false, manage: false, leads: true, billing: false, roles: false },
+    'Accountant': { add: false, manage: false, leads: false, billing: true, roles: false },
+    'Full Admin': { add: true, manage: true, leads: true, billing: true, roles: true }
+  };
+  let currentAdminEmail = '';
+  let currentAdminPerms = null;
+  let adminUsersMap = {};
+  let rolesUnsubscribe = null;
+
+  function isPrimaryAdmin() {
+    return PRIMARY_ADMINS.includes(String(currentAdminEmail || '').trim().toLowerCase());
+  }
+
+  function hasWebsitePerm(tab) {
+    if (isPrimaryAdmin() || !currentAdminPerms) return true;
+    return Boolean(currentAdminPerms[tab]);
+  }
+
+  function applyWebsiteRoleTabs() {
+    if (tabAddBtn) tabAddBtn.style.display = hasWebsitePerm('add') ? '' : 'none';
+    if (tabManageBtn) tabManageBtn.style.display = hasWebsitePerm('manage') ? '' : 'none';
+    if (tabLeadsBtn) tabLeadsBtn.style.display = hasWebsitePerm('leads') ? '' : 'none';
+    if (tabBillingBtn) tabBillingBtn.style.display = hasWebsitePerm('billing') ? '' : 'none';
+    if (tabRolesBtn) tabRolesBtn.style.display = hasWebsitePerm('roles') ? '' : 'none';
+
+    const firstAllowed = ['add', 'manage', 'leads', 'roles', 'billing'].find(t => hasWebsitePerm(t));
+    if (firstAllowed && firstAllowed !== 'billing') {
+      switchAdminTab(firstAllowed);
+    } else {
+      switchAdminTab(firstAllowed || 'add');
+    }
+  }
+
+  function initRolesListener() {
+    if (!db || !hasWebsitePerm('roles') || rolesUnsubscribe) return;
+    rolesUnsubscribe = db.collection('admin_users').onSnapshot(snapshot => {
+      adminUsersMap = {};
+      snapshot.forEach(doc => { adminUsersMap[doc.id] = doc.data(); });
+      renderRolesList();
+    }, err => {
+      console.warn('Admin roles listener notice:', err);
+    });
+  }
+
+  function renderRolesList() {
+    if (!adminRolesList) return;
+    const entries = Object.entries(adminUsersMap).sort((a, b) => a[0].localeCompare(b[0]));
+    if (!entries.length) {
+      adminRolesList.innerHTML = '<p style="color:#94a3b8; font-size:0.85rem;">No additional staff roles configured yet.</p>';
+      return;
+    }
+    adminRolesList.innerHTML = entries.map(([email, u]) => {
+      const p = u.permissions || {};
+      const allowed = [
+        p.add ? 'Include Project' : '',
+        p.manage ? 'Manage Projects' : '',
+        p.leads ? 'Inquiries' : '',
+        p.billing ? 'Billing' : '',
+        p.roles ? 'Admin & Roles' : ''
+      ].filter(Boolean).join(', ') || 'None';
+      const statusColor = u.active !== false ? '#4ade80' : '#f87171';
+      return `<div class="admin-proj-item" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div>
+          <strong style="color:#fff;">${escapeHtml(email)}</strong>
+          <span style="margin-left:8px; font-size:0.75rem; color:${statusColor}; font-weight:700;">● ${u.active !== false ? 'Active' : 'Disabled'}</span>
+          <div style="font-size:0.78rem; color:#94a3b8; margin-top:2px;">${escapeHtml(u.name || '')}${u.name ? ' · ' : ''}Role: <b style="color:var(--gold-light);">${escapeHtml(u.role || 'Custom')}</b> · Modules: ${escapeHtml(allowed)}</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" data-edit-role="${escapeHtml(email)}">Edit</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:#f87171; border-color:rgba(248,113,113,0.35);" data-del-role="${escapeHtml(email)}">Remove</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    adminRolesList.querySelectorAll('[data-edit-role]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const em = btn.getAttribute('data-edit-role');
+        const u = adminUsersMap[em];
+        if (!u) return;
+        const p = u.permissions || {};
+        if (roleUserEmail) roleUserEmail.value = em;
+        if (roleUserName) roleUserName.value = u.name || '';
+        if (rolePresetSelect) rolePresetSelect.value = WEBSITE_ROLE_PRESETS[u.role] ? u.role : 'Custom';
+        if (roleUserActive) roleUserActive.value = u.active !== false ? 'true' : 'false';
+        if (rolePermAdd) rolePermAdd.checked = Boolean(p.add);
+        if (rolePermManage) rolePermManage.checked = Boolean(p.manage);
+        if (rolePermLeads) rolePermLeads.checked = Boolean(p.leads);
+        if (rolePermBilling) rolePermBilling.checked = Boolean(p.billing);
+        if (rolePermRoles) rolePermRoles.checked = Boolean(p.roles);
+      });
+    });
+
+    adminRolesList.querySelectorAll('[data-del-role]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const em = btn.getAttribute('data-del-role');
+        if (!em || !db || !confirm(`Remove website admin access for "${em}"?`)) return;
+        try {
+          await db.collection('admin_users').doc(em).delete();
+          showToast(`Removed role for ${em}`);
+        } catch (err) {
+          alert('Could not remove role: ' + (err.message || err.code));
+        }
+      });
+    });
+  }
+
+  if (rolePresetSelect) {
+    rolePresetSelect.addEventListener('change', () => {
+      const preset = WEBSITE_ROLE_PRESETS[rolePresetSelect.value];
+      if (!preset) return;
+      if (rolePermAdd) rolePermAdd.checked = preset.add;
+      if (rolePermManage) rolePermManage.checked = preset.manage;
+      if (rolePermLeads) rolePermLeads.checked = preset.leads;
+      if (rolePermBilling) rolePermBilling.checked = preset.billing;
+      if (rolePermRoles) rolePermRoles.checked = preset.roles;
+    });
+  }
+
+  if (clearRoleFormBtn && adminRoleForm) {
+    clearRoleFormBtn.addEventListener('click', () => {
+      adminRoleForm.reset();
+    });
+  }
+
+  if (adminRoleForm) {
+    adminRoleForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db || !hasWebsitePerm('roles')) return;
+      const email = String(roleUserEmail?.value || '').trim().toLowerCase();
+      const password = String(roleUserPassword?.value || '');
+      if (!email) return;
+      if (PRIMARY_ADMINS.includes(email)) {
+        alert('Primary owner accounts always have full access.');
+        return;
+      }
+      if (password && password.length < 6) {
+        alert('Password must be at least 6 characters.');
+        return;
+      }
+      if (password && typeof firebase !== 'undefined' && fbConfig) {
+        let creatorApp = null;
+        try {
+          creatorApp = firebase.initializeApp(fbConfig, 'AdminUserCreator_' + Date.now());
+          await creatorApp.auth().createUserWithEmailAndPassword(email, password);
+          await creatorApp.auth().signOut().catch(() => {});
+        } catch (authErr) {
+          if (authErr?.code !== 'auth/email-already-in-use') {
+            alert('Could not create login: ' + (authErr?.message || authErr?.code));
+            if (creatorApp) await creatorApp.delete().catch(() => {});
+            return;
+          }
+        } finally {
+          if (creatorApp) await creatorApp.delete().catch(() => {});
+        }
+      }
+      const payload = {
+        email,
+        name: String(roleUserName?.value || '').trim(),
+        role: String(rolePresetSelect?.value || 'Custom'),
+        active: roleUserActive?.value !== 'false',
+        permissions: {
+          add: Boolean(rolePermAdd?.checked),
+          manage: Boolean(rolePermManage?.checked),
+          leads: Boolean(rolePermLeads?.checked),
+          billing: Boolean(rolePermBilling?.checked),
+          roles: Boolean(rolePermRoles?.checked)
+        },
+        updatedAt: new Date().toISOString()
+      };
+      try {
+        await db.collection('admin_users').doc(email).set(payload);
+        showToast(`Saved role access for ${email}`);
+        adminRoleForm.reset();
+      } catch (err) {
+        alert('Could not save role: ' + (err.message || err.code));
+      }
+    });
+  }
+
+  async function showAdminAuthenticated(user) {
+    currentAdminEmail = String(user?.email || '').trim().toLowerCase();
+    if (!isPrimaryAdmin() && db) {
+      try {
+        const snap = await db.collection('admin_users').doc(currentAdminEmail).get();
+        const uDoc = snap.exists ? snap.data() : null;
+        if (!uDoc || uDoc.active === false) {
+          if (adminAuthError) {
+            adminAuthError.textContent = 'Access denied. Ask Primary Admin to enable your website role.';
+            adminAuthError.style.display = 'block';
+          }
+          if (auth) await auth.signOut().catch(() => {});
+          return;
+        }
+        currentAdminPerms = uDoc.permissions || {};
+      } catch (err) {
+        if (adminAuthError) {
+          adminAuthError.textContent = 'Unable to verify website role permissions.';
+          adminAuthError.style.display = 'block';
+        }
+        if (auth) await auth.signOut().catch(() => {});
+        return;
+      }
+    } else {
+      currentAdminPerms = null;
+    }
+
     if (adminAuthView) adminAuthView.style.display = 'none';
     if (adminDashboardView) adminDashboardView.style.display = 'block';
     if (adminAuthError) adminAuthError.style.display = 'none';
@@ -559,13 +782,19 @@ function initProjectPortfolio() {
       adminUserBadge.textContent = user.email;
     }
     updateCloudSyncStatus();
-    switchAdminTab('add');
-    renderManageList();
-    initLeadsListener();
-    loadCloudEmailConfig();
+    applyWebsiteRoleTabs();
+    if (hasWebsitePerm('manage')) renderManageList();
+    if (hasWebsitePerm('leads')) {
+      initLeadsListener();
+      loadCloudEmailConfig();
+    }
+    if (hasWebsitePerm('roles')) initRolesListener();
   }
 
   function showAdminSignedOut() {
+    currentAdminEmail = '';
+    currentAdminPerms = null;
+    adminUsersMap = {};
     if (adminDashboardView) adminDashboardView.style.display = 'none';
     if (adminAuthView) adminAuthView.style.display = 'block';
     if (adminAuthError) adminAuthError.style.display = 'none';
@@ -573,6 +802,10 @@ function initProjectPortfolio() {
     if (typeof leadsUnsubscribe === 'function') {
       leadsUnsubscribe();
       leadsUnsubscribe = null;
+    }
+    if (typeof rolesUnsubscribe === 'function') {
+      rolesUnsubscribe();
+      rolesUnsubscribe = null;
     }
   }
 
@@ -630,15 +863,18 @@ function initProjectPortfolio() {
 
   // Switch Admin Tabs
   function switchAdminTab(tabName) {
+    if (!hasWebsitePerm(tabName)) return;
     if (tabAddBtn) tabAddBtn.classList.remove('active');
     if (tabManageBtn) tabManageBtn.classList.remove('active');
     if (tabLeadsBtn) tabLeadsBtn.classList.remove('active');
     if (tabBillingBtn) tabBillingBtn.classList.remove('active');
+    if (tabRolesBtn) tabRolesBtn.classList.remove('active');
 
     if (panelAdd) panelAdd.style.display = 'none';
     if (panelManage) panelManage.style.display = 'none';
     if (panelLeads) panelLeads.style.display = 'none';
     if (panelBilling) panelBilling.style.display = 'none';
+    if (panelRoles) panelRoles.style.display = 'none';
 
     if (tabName === 'add') {
       if (tabAddBtn) tabAddBtn.classList.add('active');
@@ -652,6 +888,10 @@ function initProjectPortfolio() {
       if (tabLeadsBtn) tabLeadsBtn.classList.add('active');
       if (panelLeads) panelLeads.style.display = 'block';
       renderLeadsList();
+    } else if (tabName === 'roles') {
+      if (tabRolesBtn) tabRolesBtn.classList.add('active');
+      if (panelRoles) panelRoles.style.display = 'block';
+      renderRolesList();
     } else if (tabName === 'billing') {
       if (tabBillingBtn) tabBillingBtn.classList.add('active');
       if (panelBilling) panelBilling.style.display = 'block';
@@ -664,7 +904,9 @@ function initProjectPortfolio() {
   if (tabAddBtn) tabAddBtn.addEventListener('click', () => switchAdminTab('add'));
   if (tabManageBtn) tabManageBtn.addEventListener('click', () => switchAdminTab('manage'));
   if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => switchAdminTab('leads'));
+  if (tabRolesBtn) tabRolesBtn.addEventListener('click', () => switchAdminTab('roles'));
   if (tabBillingBtn) tabBillingBtn.addEventListener('click', () => {
+    if (!hasWebsitePerm('billing')) return;
     const target = location.protocol === 'file:' ? 'billing.html' : 'billing';
     window.open(target, '_blank', 'noopener');
   });

@@ -116,7 +116,23 @@
     }
   }
 
-  const VALID_PAGES = ['Overview', 'Projects', 'Progress bills', 'Purchases', 'VAT Summary', 'Company'];
+  const VALID_PAGES = ['Overview', 'Projects', 'Progress bills', 'Purchases', 'VAT Summary', 'Company', 'Admin'];
+  const SUPER_ADMINS = ['info@alhashimill.com', 'info@alhashimillc.com'];
+  const ROLE_PRESETS = {
+    'Full Admin': { Overview: true, Projects: true, 'Progress bills': true, Purchases: true, 'VAT Summary': true, Company: true, Admin: true },
+    'Accountant': { Overview: true, Projects: true, 'Progress bills': true, Purchases: true, 'VAT Summary': true, Company: false, Admin: false },
+    'Site Billing': { Overview: true, Projects: true, 'Progress bills': true, Purchases: true, 'VAT Summary': false, Company: false, Admin: false },
+    'Purchase Entry': { Overview: false, Projects: false, 'Progress bills': false, Purchases: true, 'VAT Summary': false, Company: false, Admin: false }
+  };
+  let currentUserEmail = '';
+  let currentUserPerms = null;
+  let billingUsers = {};
+  const emailToKey = em => String(em || '').trim().toLowerCase().replace(/\./g, ',');
+  const isSuperAdmin = () => SUPER_ADMINS.includes(String(currentUserEmail || '').trim().toLowerCase());
+  const hasPerm = p => {
+    if (isSuperAdmin() || !currentUserPerms) return true;
+    return Boolean(currentUserPerms[p]);
+  };
   let page = 'Overview';
   let activeProjectId = null;
   try {
@@ -1514,6 +1530,7 @@
     if (sideOrg && data.company?.name) sideOrg.textContent = data.company.name;
 
     if (page === 'Company') { openCompany(); return; }
+    if (page === 'Admin') { content.innerHTML = adminPage(); return; }
     if (activeProjectId && data.projects.some(x => x.id === activeProjectId)) {
       projectLedger(activeProjectId);
       return;
@@ -1525,6 +1542,149 @@
       page === 'Progress bills' ? progressBillsPage() :
       page === 'Purchases' ? purchasePage() :
       page === 'VAT Summary' ? vatSummary() : homeProgress();
+  }
+
+  function applyRoleNav() {
+    const nav = document.getElementById('ledgerlyNav');
+    if (!nav) return;
+    nav.querySelectorAll('button[data-page]').forEach(b => {
+      const p = b.dataset.page;
+      b.style.display = hasPerm(p) ? '' : 'none';
+    });
+    if (!hasPerm(page)) {
+      const firstAllowed = VALID_PAGES.find(p => hasPerm(p)) || 'Overview';
+      setPage(firstAllowed);
+    }
+  }
+
+  function adminPage() {
+    if (!hasPerm('Admin')) {
+      return `${heading('Access restricted', 'Only authorized admins can manage user roles.')}`;
+    }
+    const users = Object.entries(billingUsers || {}).map(([k, u]) => ({ key: k, ...(u || {}) }))
+      .sort((a, b) => String(a.email || '').localeCompare(String(b.email || '')));
+    const rows = users.map(u => {
+      const perms = Object.entries(u.permissions || {}).filter(([, v]) => v).map(([k]) => esc(k)).join(', ') || 'None';
+      return `<tr>
+        <td><b>${esc(u.email)}</b><div class="ledgerly-smallmuted">${esc(u.name || '')}</div></td>
+        <td>${esc(u.role || 'Custom')}</td>
+        <td>${perms}</td>
+        <td>${badge(u.active !== false ? 'Active' : 'Disabled')}</td>
+        <td><span class="ledgerly-actgroup">
+          <button type="button" class="ledgerly-link" onclick="LedgerlyApp.openUserRoleForm('${esc(u.key)}')">Edit</button>
+          <button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteUserRole('${esc(u.key)}')">Remove</button>
+        </span></td>
+      </tr>`;
+    }).join('');
+    return `${heading('Admin & role access', 'Assign module-level access to staff accounts.', 'Add user role', 'LedgerlyApp.openUserRoleForm()')}
+    <section class="ledgerly-card ledgerly-panel">
+      ${table(['User email', 'Role', 'Allowed modules', 'Status', 'Actions'], rows)}
+    </section>
+    <div class="ledgerly-notice"><b>Note:</b> Primary owners (<code>info@alhashimill.com</code> / <code>info@alhashimillc.com</code>) always have full access. Any new user added here must also have an Email/Password login created in <b>Firebase Console &rarr; Authentication &rarr; Users</b>.</div>`;
+  }
+
+  function openUserRoleForm(userKey) {
+    if (!hasPerm('Admin')) return;
+    const existing = userKey ? billingUsers[userKey] : null;
+    const u = existing || { email: '', name: '', role: 'Accountant', active: true, permissions: { ...ROLE_PRESETS['Accountant'] } };
+    const perms = u.permissions || {};
+    openModal(
+      existing ? 'Edit user role & permissions' : 'Add user role',
+      'Select which billing modules this user can access after signing in.',
+      `<div class="ledgerly-formgrid">
+        <div class="ledgerly-field"><label>User email</label><input name="email" type="email" required ${existing ? 'readonly' : ''} value="${esc(u.email || '')}" placeholder="staff@alhashimillc.com"></div>
+        ${existing ? '' : '<div class="ledgerly-field"><label>Password (min 6 chars)</label><input name="password" type="password" minlength="6" placeholder="Create login password"></div>'}
+        <div class="ledgerly-field"><label>Full name</label><input name="name" value="${esc(u.name || '')}" placeholder="e.g. Ahmed / Accountant"></div>
+        <div class="ledgerly-field"><label>Role preset</label><select name="role" id="lpUserRolePreset">
+          ${Object.keys(ROLE_PRESETS).map(r => `<option value="${esc(r)}" ${u.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+          <option value="Custom" ${u.role === 'Custom' ? 'selected' : ''}>Custom</option>
+        </select></div>
+        <div class="ledgerly-field"><label>Account status</label><select name="active"><option value="true" ${u.active !== false ? 'selected' : ''}>Active</option><option value="false" ${u.active === false ? 'selected' : ''}>Disabled</option></select></div>
+        <div style="grid-column:1/-1;margin-top:4px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#cbd5e1;margin-bottom:8px;">Allowed modules</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+            ${VALID_PAGES.map(p => `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(148,163,184,0.25);border-radius:8px;cursor:pointer;font-size:13px;"><input type="checkbox" class="lp-perm-cb" name="perm_${esc(p)}" ${perms[p] ? 'checked' : ''}> ${esc(p)}</label>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="ledgerly-dialogfoot">
+        <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
+        <button type="submit" class="ledgerly-btn primary">${existing ? 'Save changes' : 'Save user role'}</button>
+      </div>`
+    );
+    const presetSel = document.getElementById('lpUserRolePreset');
+    if (presetSel) {
+      presetSel.addEventListener('change', () => {
+        const preset = ROLE_PRESETS[presetSel.value];
+        if (!preset) return;
+        document.querySelectorAll('.lp-perm-cb').forEach(cb => {
+          const pName = cb.name.replace(/^perm_/, '');
+          cb.checked = Boolean(preset[pName]);
+        });
+      });
+    }
+    document.getElementById('ledgerlyMform').onsubmit = async e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const email = String(f.get('email') || '').trim().toLowerCase();
+      const password = String(f.get('password') || '');
+      if (!email) return;
+      if (password && password.length < 6) {
+        alert('Password must be at least 6 characters.');
+        return;
+      }
+      if (password && typeof firebase !== 'undefined' && typeof window !== 'undefined' && window.FIREBASE_CONFIG) {
+        let creatorApp = null;
+        try {
+          creatorApp = firebase.initializeApp(window.FIREBASE_CONFIG, 'BillingUserCreator_' + Date.now());
+          await creatorApp.auth().createUserWithEmailAndPassword(email, password);
+          await creatorApp.auth().signOut().catch(() => {});
+        } catch (authErr) {
+          if (authErr?.code !== 'auth/email-already-in-use') {
+            alert('Could not create login: ' + (authErr?.message || authErr?.code));
+            if (creatorApp) await creatorApp.delete().catch(() => {});
+            return;
+          }
+        } finally {
+          if (creatorApp) await creatorApp.delete().catch(() => {});
+        }
+      }
+      const key = emailToKey(email);
+      const permissions = {};
+      VALID_PAGES.forEach(p => { permissions[p] = f.get('perm_' + p) === 'on'; });
+      const payload = {
+        email,
+        name: String(f.get('name') || '').trim(),
+        role: String(f.get('role') || 'Custom'),
+        active: f.get('active') === 'true',
+        permissions,
+        updatedAt: new Date().toISOString()
+      };
+      const { rtdb: dbRef } = getFirebaseServices();
+      if (dbRef) {
+        dbRef.ref('billing_users/' + key).set(payload)
+          .then(() => {
+            billingUsers[key] = payload;
+            closeModal(); render();
+          })
+          .catch(err => alert('Could not save user role: ' + (err.message || err.code)));
+      }
+    };
+  }
+
+  function deleteUserRole(userKey) {
+    if (!hasPerm('Admin') || !userKey) return;
+    const u = billingUsers[userKey];
+    if (!confirm(`Remove role access for "${u?.email || userKey}"?`)) return;
+    const { rtdb: dbRef } = getFirebaseServices();
+    if (dbRef) {
+      dbRef.ref('billing_users/' + userKey).remove()
+        .then(() => {
+          delete billingUsers[userKey];
+          render();
+        })
+        .catch(err => alert('Could not remove user: ' + (err.message || err.code)));
+    }
   }
 
   function go(p) {
@@ -1613,12 +1773,30 @@
     });
   }
 
+  function attachUsersListener() {
+    const { rtdb: dbRef, auth: authRef } = getFirebaseServices();
+    if (!dbRef || !authRef || !authRef.currentUser) return;
+    if (isSuperAdmin()) {
+      if (!window._ledgerlyUsersListening) {
+        window._ledgerlyUsersListening = true;
+        dbRef.ref('billing_users').on('value', snap => {
+          billingUsers = snap.val() || {};
+          if (page === 'Admin') render();
+        });
+      }
+    }
+  }
+
   function detachCloudListener() {
     const { rtdb: dbRef } = getFirebaseServices();
     if (dbRef && window._ledgerlyCloudListening) {
       dbRef.ref('billing_ledger').off();
     }
+    if (dbRef && window._ledgerlyUsersListening) {
+      dbRef.ref('billing_users').off();
+    }
     window._ledgerlyCloudListening = false;
+    window._ledgerlyUsersListening = false;
   }
 
   function signOut() {
@@ -1721,11 +1899,50 @@
         window._ledgerlyAuthListening = true;
         authRef.onAuthStateChanged(user => {
           if (user) {
-            if (authGate) authGate.style.display = 'none';
-            if (rootEl) rootEl.style.display = '';
-            attachCloudListener();
-            render();
+            currentUserEmail = String(user.email || '').trim().toLowerCase();
+            if (isSuperAdmin()) {
+              currentUserPerms = null;
+              if (authGate) authGate.style.display = 'none';
+              if (rootEl) rootEl.style.display = '';
+              applyRoleNav();
+              attachUsersListener();
+              attachCloudListener();
+              render();
+            } else {
+              const { rtdb: dbRef } = getFirebaseServices();
+              if (dbRef) {
+                dbRef.ref('billing_users/' + emailToKey(currentUserEmail)).once('value')
+                  .then(snap => {
+                    const uDoc = snap.val();
+                    if (!uDoc || uDoc.active === false) {
+                      if (authErr) {
+                        authErr.textContent = 'Access denied. Ask Admin to enable your role.';
+                        authErr.style.display = 'block';
+                      }
+                      authRef.signOut();
+                      return;
+                    }
+                    currentUserPerms = uDoc.permissions || {};
+                    if (authGate) authGate.style.display = 'none';
+                    if (rootEl) rootEl.style.display = '';
+                    applyRoleNav();
+                    attachUsersListener();
+                    attachCloudListener();
+                    render();
+                  })
+                  .catch(() => {
+                    if (authErr) {
+                      authErr.textContent = 'Unable to verify user role permissions.';
+                      authErr.style.display = 'block';
+                    }
+                    authRef.signOut();
+                  });
+              }
+            }
           } else {
+            currentUserEmail = '';
+            currentUserPerms = null;
+            billingUsers = {};
             detachCloudListener();
             if (authGate) authGate.style.display = 'flex';
             if (rootEl && authGate) rootEl.style.display = 'none';
@@ -1734,8 +1951,11 @@
         });
       }
     } else {
+      currentUserEmail = '';
+      currentUserPerms = null;
       if (authGate) authGate.style.display = 'none';
       if (rootEl) rootEl.style.display = '';
+      applyRoleNav();
       render();
     }
   }
@@ -1765,6 +1985,8 @@
       applyVatFilter,
       resetVatFilter,
       printVatReport,
+      openUserRoleForm,
+      deleteUserRole,
       closeModal,
       toggleFullscreen,
       signOut

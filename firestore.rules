@@ -7,6 +7,15 @@ service cloud.firestore {
          request.auth.token.email == 'info@alhashimillc.com');
     }
 
+    function isActiveStaff() {
+      return isAdmin() || (
+        request.auth != null &&
+        request.auth.token.email != null &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.token.email)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.token.email)).data.active == true
+      );
+    }
+
     function isValidTenderInquiryCreate() {
       let data = request.resource.data;
       return data.keys().hasAll(['type', 'createdAt'])
@@ -18,24 +27,30 @@ service cloud.firestore {
         && data.createdAt.size() <= 100;
     }
 
+    match /admin_users/{userEmail} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.token.email == userEmail);
+      allow write: if isAdmin();
+    }
+
     match /portfolio_projects/{projectId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isActiveStaff();
     }
 
     match /tender_inquiries/{inquiryId} {
       allow create: if isValidTenderInquiryCreate();
-      allow read, update, delete: if isAdmin();
+      allow read, update, delete: if isActiveStaff();
     }
 
     match /settings/{settingId} {
-      allow read, write: if isAdmin();
+      allow read, write: if isActiveStaff();
     }
 
     match /{collection}/{document=**} {
-      allow read, write: if isAdmin()
+      allow read, write: if isActiveStaff()
         && collection != 'portfolio_projects'
-        && collection != 'tender_inquiries';
+        && collection != 'tender_inquiries'
+        && collection != 'admin_users';
     }
   }
 }

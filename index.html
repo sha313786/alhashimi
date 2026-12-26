@@ -1788,6 +1788,7 @@
           <button class="admin-tab-btn" id="adminTabManageBtn" type="button">📁 Manage Active Projects (<span id="adminActiveCount">6</span>)</button>
           <button class="admin-tab-btn" id="adminTabLeadsBtn" type="button">📩 Received Inquiries (<span id="adminLeadsCount" style="color:var(--gold-light); font-weight:800;">0</span>)</button>
           <button class="admin-tab-btn" id="adminTabBillingBtn" type="button">💰 Billing &amp; Accounting</button>
+          <button class="admin-tab-btn" id="adminTabRolesBtn" type="button" style="display:none;">🛡️ Admin &amp; Roles</button>
         </div>
 
         <!-- Tab 1: Include / Edit Project Form -->
@@ -2000,6 +2001,63 @@
             </div>
           </div>
         </div>
+
+        <!-- Tab 5: Admin & Role-Based Access -->
+        <div id="adminPanelRoles" class="admin-panel" style="display:none;">
+          <div style="margin-bottom:14px;">
+            <h4 style="margin:0; color:#fff; font-size:1.05rem; font-weight:700;">Website Admin &amp; Role-Based Access</h4>
+            <p style="margin:4px 0 0; color:#94a3b8; font-size:0.80rem;">Assign which Admin Center tabs each staff member can access. Primary owners (<code>info@alhashimill.com</code> / <code>info@alhashimillc.com</code>) always have full access.</p>
+          </div>
+          <form id="adminRoleForm" class="admin-form-grid" onsubmit="return false;" style="margin-bottom:18px;">
+            <div class="admin-form-group">
+              <label for="roleUserEmail">Staff Email</label>
+              <input type="email" id="roleUserEmail" class="admin-input" required placeholder="e.g. staff@alhashimillc.com">
+            </div>
+            <div class="admin-form-group">
+              <label for="roleUserPassword">Password (for new login &middot; min 6 chars)</label>
+              <input type="password" id="roleUserPassword" class="admin-input" minlength="6" placeholder="Leave blank if user already exists">
+            </div>
+            <div class="admin-form-group">
+              <label for="roleUserName">Full Name / Designation</label>
+              <input type="text" id="roleUserName" class="admin-input" placeholder="e.g. Project Engineer / Accountant">
+            </div>
+            <div class="admin-form-group">
+              <label for="rolePresetSelect">Role Preset</label>
+              <select id="rolePresetSelect" class="admin-select">
+                <option value="Project Manager">Project Manager (Add &amp; Manage Projects)</option>
+                <option value="Sales / Leads">Sales / Leads (Received Inquiries)</option>
+                <option value="Accountant">Accountant (Billing &amp; Accounting)</option>
+                <option value="Full Admin">Full Admin (All Modules)</option>
+                <option value="Custom">Custom</option>
+              </select>
+            </div>
+            <div class="admin-form-group">
+              <label for="roleUserActive">Account Status</label>
+              <select id="roleUserActive" class="admin-select">
+                <option value="true" selected>Active</option>
+                <option value="false">Disabled</option>
+              </select>
+            </div>
+            <div class="admin-form-group admin-full-col">
+              <label>Allowed Website Admin Modules</label>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin-top:4px;">
+                <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermAdd" checked> ➕ Include New Project</label>
+                <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermManage" checked> 📁 Manage Active Projects</label>
+                <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermLeads"> 📩 Received Inquiries</label>
+                <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermBilling"> 💰 Billing &amp; Accounting</label>
+                <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.25); border-radius:8px; font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="rolePermRoles"> 🛡️ Admin &amp; Roles</label>
+              </div>
+            </div>
+            <div class="admin-form-actions admin-full-col">
+              <button type="button" class="btn btn-outline" id="clearRoleFormBtn">Clear</button>
+              <button type="submit" class="btn btn-gold" id="saveRoleBtn">Save User Role</button>
+            </div>
+          </form>
+          <div style="background:rgba(217,119,6,0.08); border:1px solid rgba(217,119,6,0.25); border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:0.78rem; color:#cbd5e1;">
+            <strong>Tip:</strong> Enter an email and password above to create a new staff login directly from here — no Firebase Console needed.
+          </div>
+          <div id="adminRolesList" class="admin-proj-list"></div>
+        </div>
       </div>
     </div>
   </dialog>
@@ -2134,7 +2192,7 @@
   <script src="js/modules/i18n.js?v=6.4"></script>
   <script src="js/modules/clock.js?v=6.4"></script>
   <script src="js/modules/calculator.js?v=6.4"></script>
-  <script src="js/modules/projects.js?v=11.1"></script>
+  <script src="js/modules/projects.js?v=11.3"></script>
   <script src="js/modules/credentials.js?v=6.4"></script>
   <script src="js/modules/partners.js?v=6.4"></script>
   <script src="js/modules/rfq.js?v=6.5"></script>

@@ -1,8 +1,15 @@
 {
   "rules": {
     "billing_ledger": {
+      ".read": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com' || root.child('billing_users').child(auth.token.email.replace('.', ',')).child('active').val() == true)",
+      ".write": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com' || root.child('billing_users').child(auth.token.email.replace('.', ',')).child('active').val() == true)"
+    },
+    "billing_users": {
       ".read": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com')",
-      ".write": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com')"
+      ".write": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com')",
+      "$userKey": {
+        ".read": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com' || $userKey == auth.token.email.replace('.', ','))"
+      }
     }
   }
 }
