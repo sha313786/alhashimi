@@ -665,7 +665,8 @@ function initProjectPortfolio() {
   if (tabManageBtn) tabManageBtn.addEventListener('click', () => switchAdminTab('manage'));
   if (tabLeadsBtn) tabLeadsBtn.addEventListener('click', () => switchAdminTab('leads'));
   if (tabBillingBtn) tabBillingBtn.addEventListener('click', () => {
-    window.open('billing.html', '_blank', 'noopener');
+    const target = location.protocol === 'file:' ? 'billing.html' : 'billing';
+    window.open(target, '_blank', 'noopener');
   });
 
   // Smart Canvas Image Resizer & Compressor (keeps uploads fast and under cloud limits)

@@ -9,6 +9,11 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.googleapis.com https://www.gstatic.com; frame-src 'self' https://*.firebaseapp.com https://*.firebasedatabase.app https://*.firebaseio.com;">
   <title>Billing &amp; Accounting — Al Hashimi Electrical Installation Works LLC</title>
+  <script>
+    if (location.protocol !== 'file:' && location.pathname.endsWith('/billing.html')) {
+      history.replaceState(null, '', location.pathname.slice(0, -5) + location.search + location.hash);
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -112,7 +117,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
   <script src="js/config/firebase.js?v=11.0"></script>
-  <script src="js/modules/billing.js?v=12.3"></script>
+  <script src="js/modules/billing.js?v=12.4"></script>
   <script>
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => LedgerlyApp.init());

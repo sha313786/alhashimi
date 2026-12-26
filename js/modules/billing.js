@@ -237,7 +237,7 @@
         const alloc = data.purchases.flatMap(b => (b.allocations || []).filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
         const cost = alloc.reduce((n, x) => n + x.a.net, 0);
         const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
-        return `<tr><td><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">${esc(p.name)}</button><div class="ledgerly-smallmuted">${esc(p.site || '')}</div></td><td class="num">${AED(p.contractValue)}</td><td>${cs.length}</td><td class="num">${AED(payment + left)}</td><td class="num">${AED(Math.max(0, inv - post - left))}</td><td>${new Set(alloc.map(x => x.b.id)).size}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td></tr>`;
+        return `<tr><td><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">${esc(p.name)}</button><div class="ledgerly-smallmuted">${esc(p.site || '')}</div></td><td class="num">${AED(p.contractValue)}</td><td>${cs.length}</td><td class="num">${AED(payment + left)}</td><td class="num">${AED(Math.max(0, inv - post - left))}</td><td><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">${new Set(alloc.map(x => x.b.id)).size}</button></td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td></tr>`;
       }).join(''))}
     </section>`;
   }
@@ -294,8 +294,8 @@
       ${table(['Date', 'Proforma / tax invoice', 'Reference', 'Amount'], [...linked.slice().sort((a, b) => byDateDesc(a.date, b.date, a.id, b.id)).map(r => { const c = cs.find(x => x.id === r.claimId); return `<tr><td>${showDate(r.date)}</td><td>${esc(c?.proformaNo || '')} &middot; ${esc(c?.taxInvoiceNo || c?.runningBillNo || '')}</td><td>${esc(r.reference || '—')}</td><td class="num">${AED(r.amount)}</td></tr>`; }), ...(unallocated ? [`<tr><td>Opening balance</td><td>Not assigned to bill</td><td>Before Ledgerly</td><td class="num">${AED(unallocated)}</td></tr>`] : [])].join(''))}
     </section>
     <section class="ledgerly-card ledgerly-panel" style="margin-top:14px">
-      <div class="ledgerly-panelhead"><h3>Purchase bills allocated to this project</h3><span class="ledgerly-smallmuted">${new Set(alloc.map(x => x.bill.id)).size} bills &middot; ${AED(cost)} before VAT</span></div>
-      ${table(['Supplier bill no.', 'Shop / supplier', 'Date', 'Category', 'Description', 'Allocated net', 'VAT', 'Total'], alloc.slice().sort((a, b) => byDateDesc(a.bill.date, b.bill.date, a.bill.id, b.bill.id)).map(x => `<tr><td>${esc(x.bill.invoiceNo)}</td><td>${esc(x.bill.vendor)}</td><td>${showDate(x.bill.date)}</td><td>${esc(x.line.category)}</td><td>${esc(x.line.description || '—')}</td><td class="num">${AED(x.line.net)}</td><td class="num">${AED(x.line.vat)}</td><td class="num">${AED(x.line.net + x.line.vat)}</td></tr>`).join(''))}
+      <div class="ledgerly-panelhead"><h3>Purchased items &amp; bills for this project</h3><span class="ledgerly-smallmuted">${new Set(alloc.map(x => x.bill.id)).size} bills &middot; ${AED(cost)} before VAT</span></div>
+      ${table(['Supplier bill no.', 'Shop / supplier', 'Date', 'Category', 'Items / description', 'Allocated net', 'VAT', 'Total'], alloc.slice().sort((a, b) => byDateDesc(a.bill.date, b.bill.date, a.bill.id, b.bill.id)).map(x => `<tr><td>${esc(x.bill.invoiceNo)}</td><td>${esc(x.bill.vendor)}${x.bill.vendorTrn ? `<div class="ledgerly-smallmuted">TRN: ${esc(x.bill.vendorTrn)}</div>` : ''}</td><td>${showDate(x.bill.date)}</td><td>${esc(x.line.category)}</td><td>${esc(x.line.description || '—')}</td><td class="num">${AED(x.line.net)}</td><td class="num">${AED(x.line.vat)}</td><td class="num">${AED(x.line.net + x.line.vat)}</td></tr>`).join(''))}
     </section>`;
   }
 
@@ -1044,10 +1044,10 @@
         <div class="ledgerly-field"><label>Supplier bill no.</label><input name="invoiceNo" required value="${esc(b.invoiceNo || '')}" placeholder="e.g. SUP-1042"></div>
         <div class="ledgerly-field"><label>Date</label><input name="date" type="date" value="${esc(b.date || iso(new Date()))}"></div>
         <div class="ledgerly-field"><label>Category</label><select name="category">${data.expenseCategories.map(c => `<option ${alloc.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-        <div class="ledgerly-field"><label>Allocate to</label><select name="projectId"><option value="">General Overhead</option>${data.projects.map(p => `<option value="${safeId(p.id)}" ${alloc.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Project (optional)</label><select name="projectId"><option value="">None (General Overhead)</option>${data.projects.map(p => `<option value="${safeId(p.id)}" ${alloc.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
         <div class="ledgerly-field"><label>Net amount (excl. VAT) AED</label><input name="net" type="number" step="0.01" required value="${esc(b.net ?? '')}"></div>
         <div class="ledgerly-field"><label>VAT amount AED</label><input name="vat" type="number" step="0.01" value="${esc(b.vat ?? 0)}"></div>
-        <div class="ledgerly-field"><label>Description</label><input name="description" value="${esc(alloc.description || '')}" placeholder="Cables, switchgear, consumables..."></div>
+        <div class="ledgerly-field"><label>Purchased items / description</label><input name="description" value="${esc(alloc.description || '')}" placeholder="Cables, switchgear, consumables..."></div>
       </div>
       <div id="lpPurchaseTrnErr" style="display:none;margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:12px;"></div>
       <div class="ledgerly-dialogfoot">
