@@ -93,6 +93,7 @@
   }
 
   function save() {
+    data.billingUpdatedAt = new Date().toISOString();
     try {
       localStorage.setItem('ledgerlyData', JSON.stringify(data));
     } catch (e) {
@@ -101,10 +102,7 @@
     const { rtdb: dbRef, auth: authRef } = getFirebaseServices();
     if (dbRef && authRef && authRef.currentUser) {
       setSyncStatus('● Syncing...', '#fde047');
-      const cleanPayload = JSON.parse(JSON.stringify({
-        ...data,
-        billingUpdatedAt: new Date().toISOString()
-      }));
+      const cleanPayload = JSON.parse(JSON.stringify(data));
       dbRef.ref('billing_ledger').set(cleanPayload)
         .then(() => setSyncStatus('● Cloud Synced', '#4ade80'))
         .catch(err => {
@@ -217,7 +215,7 @@
         const left = openingLeft(p);
         const inv = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.netBeforeVat || 0), 0);
         const post = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + Math.max(0, cashReceived(c) - (c.receiptsIncludedAtIssue || 0)), 0);
-        const alloc = data.purchases.flatMap(b => b.allocations.filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
+        const alloc = data.purchases.flatMap(b => (b.allocations || []).filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
         const cost = alloc.reduce((n, x) => n + x.a.net, 0);
         const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
         return `<tr><td><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">${esc(p.name)}</button><div class="ledgerly-smallmuted">${esc(p.site || '')}</div></td><td class="num">${AED(p.contractValue)}</td><td>${cs.length}</td><td class="num">${AED(payment + left)}</td><td class="num">${AED(Math.max(0, inv - post - left))}</td><td>${new Set(alloc.map(x => x.b.id)).size}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td></tr>`;
@@ -234,7 +232,7 @@
         const left = openingLeft(p);
         const invoiced = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.netBeforeVat || 0), 0);
         const later = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + Math.max(0, cashReceived(c) - (c.receiptsIncludedAtIssue || 0)), 0);
-        const alloc = data.purchases.flatMap(b => b.allocations.filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
+        const alloc = data.purchases.flatMap(b => (b.allocations || []).filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ b, a })));
         const cost = alloc.reduce((n, x) => n + x.a.net, 0);
         const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
         return `<tr><td><b>${esc(p.name)}</b><div class="ledgerly-smallmuted">${esc(p.site || '')}</div></td><td>${esc(p.client)}</td><td class="num">${AED(p.contractValue)}</td><td class="num">${AED(p.advanceReceived || 0)}</td><td>${p.advanceRecoveryRate ? `${esc(p.advanceRecoveryRate)}%` : 'N/A'}</td><td>${p.retentionEnabled ? `${esc(p.retentionRate || 0)}%` : 'N/A'}</td><td>${cs.length}</td><td class="num">${AED(payments + left)}</td><td class="num">${AED(Math.max(0, invoiced - later - left))}</td><td class="num">${AED(cost)}</td><td class="num">${AED(income - cost)}</td><td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editProject('${safeId(p.id)}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deleteProject('${safeId(p.id)}')">Delete</button><button type="button" class="ledgerly-link" onclick="LedgerlyApp.projectLedger('${safeId(p.id)}')">Review &rarr;</button></span></td></tr>`;
@@ -254,7 +252,7 @@
     const post = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + Math.max(0, cashReceived(c) - (c.receiptsIncludedAtIssue || 0)), 0);
     const balance = Math.max(0, invoiced - post - unallocated);
     const received = paid + unallocated;
-    const alloc = data.purchases.flatMap(b => b.allocations.filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ bill: b, line: a })));
+    const alloc = data.purchases.flatMap(b => (b.allocations || []).filter(a => a.bucket === 'Project' && a.projectId === p.id).map(a => ({ bill: b, line: a })));
     const cost = alloc.reduce((n, x) => n + x.line.net, 0);
     const income = cs.filter(c => c.taxInvoiceNo).reduce((n, c) => n + (c.certifiedAmount || 0), 0);
 
@@ -917,7 +915,7 @@
       <td><b>${esc(b.invoiceNo)}</b></td>
       <td>${esc(b.vendor)}</td>
       <td>${showDate(b.date)}</td>
-      <td>${b.allocations.map(a => `${esc(a.category)} (${a.bucket === 'Project' ? esc(data.projects.find(p => p.id === a.projectId)?.name || 'Project') : 'Overhead'})`).join(', ')}</td>
+      <td>${(b.allocations || []).map(a => `${esc(a.category)} (${a.bucket === 'Project' ? esc(data.projects.find(p => p.id === a.projectId)?.name || 'Project') : 'Overhead'})`).join(', ')}</td>
       <td class="num">${AED(b.net)}</td>
       <td class="num">${AED(b.vat)}</td>
       <td class="num"><b>${AED(b.net + b.vat)}</b></td>
@@ -929,11 +927,15 @@
   }
 
   function newPurchase() {
+    const vendorSuggestions = [...new Set([
+      ...(data.vendors || []),
+      ...data.purchases.map(b => b.vendor)
+    ].map(v => String(v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     openModal(
       'New purchase bill',
       'Log a supplier invoice or site expense.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Supplier / shop name</label><input name="vendor" required placeholder="e.g. Ducab / ABB"></div>
+        <div class="ledgerly-field"><label>Supplier / shop name</label><input name="vendor" list="ledgerlyVendorList" autocomplete="off" required placeholder="e.g. Ducab / ABB"><datalist id="ledgerlyVendorList">${vendorSuggestions.map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
         <div class="ledgerly-field"><label>Supplier bill no.</label><input name="invoiceNo" required placeholder="e.g. SUP-1042"></div>
         <div class="ledgerly-field"><label>Date</label><input name="date" type="date" value="${iso(new Date())}"></div>
         <div class="ledgerly-field"><label>Category</label><select name="category">${data.expenseCategories.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
@@ -953,9 +955,13 @@
       const pid = f.get('projectId');
       const net = +f.get('net') || 0;
       const vat = +f.get('vat') || 0;
+      const vendorName = String(f.get('vendor') || '').trim();
+      if (vendorName && !data.vendors.includes(vendorName)) {
+        data.vendors.push(vendorName);
+      }
       data.purchases.push({
         id: 'b_' + Date.now(),
-        vendor: f.get('vendor'),
+        vendor: vendorName,
         invoiceNo: f.get('invoiceNo'),
         date: f.get('date'),
         net,
@@ -1142,6 +1148,8 @@
     });
   }
 
+  const toArray = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+
   function attachCloudListener() {
     const { rtdb: dbRef, auth: authRef } = getFirebaseServices();
     if (!dbRef || !authRef || !authRef.currentUser || window._ledgerlyCloudListening) return;
@@ -1149,13 +1157,21 @@
     dbRef.ref('billing_ledger').on('value', snapshot => {
       const cloud = snapshot.val();
       if (cloud) {
-        data.projects = cloud.projects || [];
-        data.progressClaims = cloud.progressClaims || [];
-        data.receipts = cloud.receipts || [];
-        data.purchases = cloud.purchases || [];
-        data.vendors = cloud.vendors || [];
-        if (cloud.expenseCategories) data.expenseCategories = cloud.expenseCategories;
+        const localTime = data.billingUpdatedAt ? Date.parse(data.billingUpdatedAt) : 0;
+        const cloudTime = cloud.billingUpdatedAt ? Date.parse(cloud.billingUpdatedAt) : 0;
+        const hasLocalData = data.projects.length || data.progressClaims.length || data.purchases.length;
+        if (hasLocalData && localTime > cloudTime) {
+          save();
+          return;
+        }
+        data.projects = toArray(cloud.projects);
+        data.progressClaims = toArray(cloud.progressClaims);
+        data.receipts = toArray(cloud.receipts);
+        data.purchases = toArray(cloud.purchases).map(b => ({ ...b, allocations: toArray(b.allocations) }));
+        data.vendors = toArray(cloud.vendors);
+        if (cloud.expenseCategories) data.expenseCategories = toArray(cloud.expenseCategories);
         if (cloud.company) data.company = { ...seed.company, ...cloud.company };
+        if (cloud.billingUpdatedAt) data.billingUpdatedAt = cloud.billingUpdatedAt;
         try {
           localStorage.setItem('ledgerlyData', JSON.stringify(data));
         } catch (e) {}

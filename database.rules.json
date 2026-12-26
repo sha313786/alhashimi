@@ -1,6 +1,8 @@
 {
   "rules": {
-    ".read": "auth != null",
-    ".write": "auth != null"
+    "billing_ledger": {
+      ".read": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com')",
+      ".write": "auth != null && (auth.token.email == 'info@alhashimill.com' || auth.token.email == 'info@alhashimillc.com')"
+    }
   }
 }
