@@ -913,42 +913,71 @@
   function purchasePage() {
     const rows = data.purchases.slice().reverse().map(b => `<tr>
       <td><b>${esc(b.invoiceNo)}</b></td>
-      <td>${esc(b.vendor)}</td>
+      <td>${esc(b.vendor)}${b.vendorTrn ? `<div class="ledgerly-smallmuted">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
       <td>${showDate(b.date)}</td>
       <td>${(b.allocations || []).map(a => `${esc(a.category)} (${a.bucket === 'Project' ? esc(data.projects.find(p => p.id === a.projectId)?.name || 'Project') : 'Overhead'})`).join(', ')}</td>
       <td class="num">${AED(b.net)}</td>
       <td class="num">${AED(b.vat)}</td>
       <td class="num"><b>${AED(b.net + b.vat)}</b></td>
-      <td><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></td>
+      <td><span class="ledgerly-actgroup"><button type="button" class="ledgerly-link" onclick="LedgerlyApp.editPurchase('${safeId(b.id)}')">Edit</button><button type="button" class="ledgerly-link danger" onclick="LedgerlyApp.deletePurchase('${safeId(b.id)}')">Delete</button></span></td>
     </tr>`).join('');
 
     return `${heading('Purchase bills & costs', 'Record supplier invoices and allocate costs to projects or general overhead.', 'New purchase bill', 'LedgerlyApp.newPurchase()')}
     <section class="ledgerly-card ledgerly-panel">${table(['Supplier bill no.', 'Supplier', 'Date', 'Allocation', 'Net AED', 'VAT AED', 'Total AED', 'Actions'], rows)}</section>`;
   }
 
-  function newPurchase() {
+  function newPurchase(existing) {
+    const b = existing || {};
+    const alloc = (b.allocations && b.allocations[0]) || {};
     const vendorSuggestions = [...new Set([
       ...(data.vendors || []),
-      ...data.purchases.map(b => b.vendor)
+      ...data.purchases.map(x => x.vendor)
     ].map(v => String(v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const vendorTrnMap = {};
+    data.purchases.forEach(x => {
+      const vName = String(x.vendor || '').trim();
+      if (vName && x.vendorTrn) vendorTrnMap[vName] = String(x.vendorTrn).trim();
+    });
+    if (data.vendorTrns && typeof data.vendorTrns === 'object') {
+      Object.assign(vendorTrnMap, data.vendorTrns);
+    }
+    const initTrn = b.vendorTrn || (b.vendor ? vendorTrnMap[String(b.vendor).trim()] || '' : '');
     openModal(
-      'New purchase bill',
-      'Log a supplier invoice or site expense.',
+      existing ? 'Edit purchase bill' : 'New purchase bill',
+      existing ? 'Update supplier invoice details, TRN, or cost allocation.' : 'Log a supplier invoice or site expense.',
       `<div class="ledgerly-formgrid">
-        <div class="ledgerly-field"><label>Supplier / shop name</label><input name="vendor" list="ledgerlyVendorList" autocomplete="off" required placeholder="e.g. Ducab / ABB"><datalist id="ledgerlyVendorList">${vendorSuggestions.map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
-        <div class="ledgerly-field"><label>Supplier bill no.</label><input name="invoiceNo" required placeholder="e.g. SUP-1042"></div>
-        <div class="ledgerly-field"><label>Date</label><input name="date" type="date" value="${iso(new Date())}"></div>
-        <div class="ledgerly-field"><label>Category</label><select name="category">${data.expenseCategories.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="ledgerly-field"><label>Allocate to</label><select name="projectId"><option value="">General Overhead</option>${data.projects.map(p => `<option value="${safeId(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
-        <div class="ledgerly-field"><label>Net amount (excl. VAT) AED</label><input name="net" type="number" step="0.01" required></div>
-        <div class="ledgerly-field"><label>VAT amount AED</label><input name="vat" type="number" step="0.01" value="0"></div>
-        <div class="ledgerly-field"><label>Description</label><input name="description" placeholder="Cables, switchgear, consumables..."></div>
+        <div class="ledgerly-field"><label>Supplier / shop name</label><input name="vendor" id="lpPurchaseVendor" list="ledgerlyVendorList" autocomplete="off" required value="${esc(b.vendor || '')}" placeholder="e.g. Ducab / ABB"><datalist id="ledgerlyVendorList">${vendorSuggestions.map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
+        <div class="ledgerly-field"><label>Supplier TRN</label><input name="vendorTrn" id="lpPurchaseVendorTrn" value="${esc(initTrn)}" placeholder="e.g. 100xxxxxxxxx003"></div>
+        <div class="ledgerly-field"><label>Supplier bill no.</label><input name="invoiceNo" required value="${esc(b.invoiceNo || '')}" placeholder="e.g. SUP-1042"></div>
+        <div class="ledgerly-field"><label>Date</label><input name="date" type="date" value="${esc(b.date || iso(new Date()))}"></div>
+        <div class="ledgerly-field"><label>Category</label><select name="category">${data.expenseCategories.map(c => `<option ${alloc.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Allocate to</label><select name="projectId"><option value="">General Overhead</option>${data.projects.map(p => `<option value="${safeId(p.id)}" ${alloc.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <div class="ledgerly-field"><label>Net amount (excl. VAT) AED</label><input name="net" type="number" step="0.01" required value="${esc(b.net ?? '')}"></div>
+        <div class="ledgerly-field"><label>VAT amount AED</label><input name="vat" type="number" step="0.01" value="${esc(b.vat ?? 0)}"></div>
+        <div class="ledgerly-field"><label>Description</label><input name="description" value="${esc(alloc.description || '')}" placeholder="Cables, switchgear, consumables..."></div>
       </div>
       <div class="ledgerly-dialogfoot">
         <button type="button" class="ledgerly-btn" onclick="LedgerlyApp.closeModal()">Cancel</button>
-        <button type="submit" class="ledgerly-btn primary">Save purchase bill</button>
+        <button type="submit" class="ledgerly-btn primary">${existing ? 'Save changes' : 'Save purchase bill'}</button>
       </div>`
     );
+    const vInput = document.getElementById('lpPurchaseVendor');
+    const trnInput = document.getElementById('lpPurchaseVendorTrn');
+    if (vInput && trnInput) {
+      const syncVendorTrn = () => {
+        const knownTrn = vendorTrnMap[vInput.value.trim()];
+        if (knownTrn && (!trnInput.value || trnInput.dataset.auto === '1')) {
+          trnInput.value = knownTrn;
+          trnInput.dataset.auto = '1';
+        }
+      };
+      if (!trnInput.value) trnInput.dataset.auto = '1';
+      vInput.addEventListener('input', syncVendorTrn);
+      vInput.addEventListener('change', syncVendorTrn);
+      trnInput.addEventListener('input', () => {
+        trnInput.dataset.auto = trnInput.value ? '0' : '1';
+      });
+    }
     document.getElementById('ledgerlyMform').onsubmit = e => {
       e.preventDefault();
       const f = new FormData(e.target);
@@ -956,12 +985,18 @@
       const net = +f.get('net') || 0;
       const vat = +f.get('vat') || 0;
       const vendorName = String(f.get('vendor') || '').trim();
+      const vendorTrn = String(f.get('vendorTrn') || '').trim();
       if (vendorName && !data.vendors.includes(vendorName)) {
         data.vendors.push(vendorName);
       }
-      data.purchases.push({
-        id: 'b_' + Date.now(),
+      if (vendorName && vendorTrn) {
+        data.vendorTrns = data.vendorTrns || {};
+        data.vendorTrns[vendorName] = vendorTrn;
+      }
+      const saved = {
+        id: existing?.id || 'b_' + Date.now(),
         vendor: vendorName,
+        vendorTrn,
         invoiceNo: f.get('invoiceNo'),
         date: f.get('date'),
         net,
@@ -974,9 +1009,16 @@
           net,
           vat
         }]
-      });
+      };
+      if (existing) data.purchases = data.purchases.map(x => x.id === existing.id ? saved : x);
+      else data.purchases.push(saved);
       save(); closeModal(); render();
     };
+  }
+
+  function editPurchase(id) {
+    const b = data.purchases.find(x => x.id === id);
+    if (b) newPurchase(b);
   }
 
   function deletePurchase(id) {
@@ -1006,7 +1048,7 @@
     const inRows = data.purchases.map(b => `<tr>
       <td><b>${esc(b.invoiceNo)}</b></td>
       <td>${showDate(b.date)}</td>
-      <td>${esc(b.vendor)}</td>
+      <td>${esc(b.vendor)}${b.vendorTrn ? `<div class="ledgerly-smallmuted">TRN: ${esc(b.vendorTrn)}</div>` : ''}</td>
       <td class="num">${AED(b.net)}</td>
       <td class="num"><b>${AED(b.vat)}</b></td>
       <td class="num">${AED(b.net + b.vat)}</td>
@@ -1169,6 +1211,7 @@
         data.receipts = toArray(cloud.receipts);
         data.purchases = toArray(cloud.purchases).map(b => ({ ...b, allocations: toArray(b.allocations) }));
         data.vendors = toArray(cloud.vendors);
+        if (cloud.vendorTrns && typeof cloud.vendorTrns === 'object') data.vendorTrns = cloud.vendorTrns;
         if (cloud.expenseCategories) data.expenseCategories = toArray(cloud.expenseCategories);
         if (cloud.company) data.company = { ...seed.company, ...cloud.company };
         if (cloud.billingUpdatedAt) data.billingUpdatedAt = cloud.billingUpdatedAt;
@@ -1290,6 +1333,7 @@
       claimAction,
       printClaim,
       newPurchase,
+      editPurchase,
       deletePurchase,
       closeModal,
       toggleFullscreen,
