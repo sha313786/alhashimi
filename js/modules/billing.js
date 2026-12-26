@@ -116,7 +116,16 @@
     }
   }
 
+  const VALID_PAGES = ['Overview', 'Projects', 'Progress bills', 'Purchases', 'VAT Summary', 'Company'];
   let page = 'Overview';
+  try {
+    const savedPage = localStorage.getItem('ledgerlyPage');
+    if (VALID_PAGES.includes(savedPage)) page = savedPage;
+  } catch (e) {}
+  function setPage(p) {
+    page = VALID_PAGES.includes(p) ? p : 'Overview';
+    try { localStorage.setItem('ledgerlyPage', page); } catch (e) {}
+  }
   let vatFrom = '';
   let vatTo = '';
   let purchaseFrom = '';
@@ -1445,7 +1454,7 @@
   }
 
   function go(p) {
-    page = p;
+    setPage(p);
     render();
   }
 
@@ -1476,6 +1485,15 @@
       const btn = document.getElementById('ledgerlyFullscreenBtn');
       if (btn) {
         btn.textContent = document.fullscreenElement ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        const m = document.getElementById('ledgerlyModal');
+        if (m && m.classList.contains('show')) {
+          e.preventDefault();
+          closeModal();
+        }
       }
     });
   }
@@ -1542,7 +1560,7 @@
       nav.dataset.bound = '1';
       nav.addEventListener('click', e => {
         const b = e.target.closest('button[data-page]');
-        if (b) { page = b.dataset.page; render(); }
+        if (b) { setPage(b.dataset.page); render(); }
       });
     }
     // Modal closes only via Cancel or Submit (no accidental backdrop close)
