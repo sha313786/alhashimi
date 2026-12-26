@@ -129,7 +129,20 @@
   let billingUsers = {};
   const emailToKey = em => String(em || '').trim().toLowerCase().replace(/\./g, ',');
   const isSuperAdmin = () => SUPER_ADMINS.includes(String(currentUserEmail || '').trim().toLowerCase());
+  function setUserBadge(email, role) {
+    const el = document.getElementById('ledgerlyUserBadge');
+    if (!el) return;
+    if (email) {
+      el.textContent = role ? `${email} · ${role}` : email;
+      el.style.display = '';
+    } else {
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+  }
+
   const hasPerm = p => {
+    if (p === 'Admin') return isSuperAdmin();
     if (isSuperAdmin() || !currentUserPerms) return true;
     return Boolean(currentUserPerms[p]);
   };
@@ -1580,7 +1593,7 @@
     <section class="ledgerly-card ledgerly-panel">
       ${table(['User email', 'Role', 'Allowed modules', 'Status', 'Actions'], rows)}
     </section>
-    <div class="ledgerly-notice"><b>Note:</b> Primary owners (<code>info@alhashimill.com</code> / <code>info@alhashimillc.com</code>) always have full access. Any new user added here must also have an Email/Password login created in <b>Firebase Console &rarr; Authentication &rarr; Users</b>.</div>`;
+    <div class="ledgerly-notice"><b>Note:</b> Primary owners (<code>info@alhashimill.com</code> / <code>info@alhashimillc.com</code>) always have full access. Enter a password when adding a new user to create their login automatically; if left blank, the Email/Password account must already exist in <b>Firebase Console &rarr; Authentication &rarr; Users</b>.</div>`;
   }
 
   function openUserRoleForm(userKey) {
@@ -1889,7 +1902,7 @@
             }
           })
           .finally(() => {
-            if (btn) { btn.disabled = false; btn.textContent = 'Sign In to Billing'; }
+            if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
           });
       });
     }
@@ -1902,6 +1915,7 @@
             currentUserEmail = String(user.email || '').trim().toLowerCase();
             if (isSuperAdmin()) {
               currentUserPerms = null;
+              setUserBadge(currentUserEmail, 'Owner');
               if (authGate) authGate.style.display = 'none';
               if (rootEl) rootEl.style.display = '';
               applyRoleNav();
@@ -1923,6 +1937,7 @@
                       return;
                     }
                     currentUserPerms = uDoc.permissions || {};
+                    setUserBadge(currentUserEmail, uDoc.role || 'Staff');
                     if (authGate) authGate.style.display = 'none';
                     if (rootEl) rootEl.style.display = '';
                     applyRoleNav();
@@ -1943,6 +1958,7 @@
             currentUserEmail = '';
             currentUserPerms = null;
             billingUsers = {};
+            setUserBadge('', '');
             detachCloudListener();
             if (authGate) authGate.style.display = 'flex';
             if (rootEl && authGate) rootEl.style.display = 'none';
